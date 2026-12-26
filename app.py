@@ -219,5 +219,96 @@ def me():
 
 
 
+
+def get_current_user_id():
+    auth_header = request.headers.get("Authorization")
+    if not auth_header:
+        return None, ({"error": "Missing Authorization Header"}, 401)
+    parts = auth_header.split()
+    if len(parts) != 2 or parts[0] != "Bearer":
+        return None, ({"error": "Invalid Authorization Header"}, 401)
+    try:
+        decoded = jwt.decode(parts[1], secret_key, algorithms=["HS256"])
+    except jwt.InvalidTokenError:
+        return None, ({"error": "Invalid Token"}, 401)
+    if not decoded.get("id"):
+        return None, ({"error": "Invalid Token"}, 401)
+    return decoded["id"], None
+
+@app.route("/accounts", methods=["POST"])
+def create_account():
+    user_id, error = get_current_user_id()
+    if error:
+        return error
+
+    data = request.get_json(silent=True) or {}
+    name = str(data.get("name", "")).strip()
+    account_type = str(data.get("type", "")).strip().lower()
+    balance = data.get("balance", 0)
+
+    if not name or not account_type:
+        return {"error": "Missing required fields: name, type"}, 400
+    if account_type not in ("cash", "bank", "wallet"):
+        return {"error": "type must be cash, bank, or wallet"}, 400
+    try:
+        balance = float(balance)
+    except (TypeError, ValueError):
+        return {"error": "balance must be a number"}, 400
+    if balance < 0:
+        return {"error": "balance cannot be negative"}, 400
+
+    conn = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO accounts(user_id, name, type, balance)
+            VALUES (%s, %s, %s, %s)
+            RETURNING id, name, type, balance, created_at
+            """, (user_id, name, account_type, balance))
+        row = cursor.fetchone()
+        conn.commit()
+        return {"account": {
+            "id": row[0], "user_id": user_id, "name": row[1],
+            "type": row[2], "balance": str(row[3]),
+            "created_at": row[4].isoformat() if row[4] else None
+        }}, 201
+    except Exception as e:
+        if conn:
+            conn.rollback()
+        print("Database Error:", e)
+        return {"error": "An error occurred while creating account"}, 500
+    finally:
+        if conn:
+            conn.close()
+
+@app.route("/accounts", methods=["GET"])
+def list_accounts():
+    user_id, error = get_current_user_id()
+    if error:
+        return error
+
+    conn = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT id, name, type, balance, created_at
+            FROM accounts WHERE user_id = %s ORDER BY id
+            """, (user_id,))
+        rows = cursor.fetchall()
+        return {"accounts": [{
+            "id": r[0], "user_id": user_id, "name": r[1], "type": r[2],
+            "balance": str(r[3]) if r[3] is not None else "0",
+            "created_at": r[4].isoformat() if r[4] else None
+        } for r in rows]}, 200
+    except Exception as e:
+        print("Database Error:", e)
+        return {"error": "An error occurred while listing accounts"}, 500
+    finally:
+        if conn:
+            conn.close()
+
 if __name__ =='__main__':
     app.run(debug=True)
+
