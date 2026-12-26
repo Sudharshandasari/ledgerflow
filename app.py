@@ -401,6 +401,53 @@ def list_transactions():
         if conn:
             conn.close()
 
+@app.route("/reports/summary", methods=["GET"])
+def report_summary():
+    user_id, error = get_current_user_id()
+    if error:
+        return error
+    conn = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+
+        cursor.execute("""
+            SELECT type, COALESCE(SUM(amount), 0)
+            FROM transactions WHERE user_id=%s GROUP BY type
+            """, (user_id,))
+        totals = {row[0]: row[1] for row in cursor.fetchall()}
+        total_income = totals.get("income", Decimal("0"))
+        total_expense = totals.get("expense", Decimal("0"))
+
+        cursor.execute("""
+            SELECT category, type, SUM(amount), COUNT(*)
+            FROM transactions WHERE user_id=%s
+            GROUP BY category, type ORDER BY category, type
+            """, (user_id,))
+        by_category = [{
+            "category": r[0], "type": r[1],
+            "total": str(r[2]), "count": r[3]
+        } for r in cursor.fetchall()]
+
+        cursor.execute(
+            "SELECT COALESCE(SUM(balance),0) FROM accounts WHERE user_id=%s",
+            (user_id,))
+        total_balance = cursor.fetchone()[0]
+
+        return {
+            "total_income": str(total_income),
+            "total_expense": str(total_expense),
+            "net": str(total_income - total_expense),
+            "total_balance": str(total_balance),
+            "by_category": by_category
+        }, 200
+    except Exception as e:
+        print("Database Error:", e)
+        return {"error": "An error occurred while generating report"}, 500
+    finally:
+        if conn:
+            conn.close()
+
 if __name__ =='__main__':
     app.run(debug=True)
 
