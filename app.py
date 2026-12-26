@@ -1,3 +1,4 @@
+from decimal import Decimal, InvalidOperation
 import os
 import psycopg
 from dotenv import load_dotenv
@@ -305,6 +306,97 @@ def list_accounts():
     except Exception as e:
         print("Database Error:", e)
         return {"error": "An error occurred while listing accounts"}, 500
+    finally:
+        if conn:
+            conn.close()
+
+@app.route("/transactions", methods=["POST"])
+def create_transaction():
+    user_id, error = get_current_user_id()
+    if error:
+        return error
+
+    data = request.get_json(silent=True) or {}
+    account_id = data.get("account_id")
+    tx_type = str(data.get("type", "")).strip().lower()
+    category = str(data.get("category", "")).strip()
+    description = str(data.get("description", "")).strip() or None
+
+    if not account_id or not category:
+        return {"error": "Missing required fields: account_id, type, amount, category"}, 400
+    if tx_type not in ("income", "expense"):
+        return {"error": "type must be income or expense"}, 400
+    try:
+        amount = Decimal(str(data.get("amount")))
+    except (InvalidOperation, TypeError, ValueError):
+        return {"error": "amount must be a number"}, 400
+    if amount <= 0:
+        return {"error": "amount must be greater than 0"}, 400
+
+    conn = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT balance FROM accounts WHERE id=%s AND user_id=%s FOR UPDATE",
+            (account_id, user_id))
+        row = cursor.fetchone()
+        if not row:
+            conn.rollback()
+            return {"error": "Account not found"}, 404
+
+        balance = row[0] or Decimal("0")
+        new_balance = balance + amount if tx_type == "income" else balance - amount
+        if new_balance < 0:
+            conn.rollback()
+            return {"error": "Insufficient balance"}, 400
+
+        cursor.execute("""
+            INSERT INTO transactions(user_id, account_id, type, amount, category, description)
+            VALUES (%s,%s,%s,%s,%s,%s)
+            RETURNING id, created_at
+            """, (user_id, account_id, tx_type, amount, category, description))
+        tx_id, created_at = cursor.fetchone()
+        cursor.execute("UPDATE accounts SET balance=%s WHERE id=%s", (new_balance, account_id))
+        conn.commit()
+
+        return {"transaction": {
+            "id": tx_id, "account_id": account_id, "type": tx_type,
+            "amount": str(amount), "category": category,
+            "description": description, "new_balance": str(new_balance),
+            "created_at": created_at.isoformat() if created_at else None
+        }}, 201
+    except Exception as e:
+        if conn:
+            conn.rollback()
+        print("Database Error:", e)
+        return {"error": "An error occurred while creating transaction"}, 500
+    finally:
+        if conn:
+            conn.close()
+
+@app.route("/transactions", methods=["GET"])
+def list_transactions():
+    user_id, error = get_current_user_id()
+    if error:
+        return error
+    conn = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT id, account_id, type, amount, category, description, created_at
+            FROM transactions WHERE user_id=%s ORDER BY id DESC
+            """, (user_id,))
+        rows = cursor.fetchall()
+        return {"transactions": [{
+            "id": r[0], "account_id": r[1], "type": r[2], "amount": str(r[3]),
+            "category": r[4], "description": r[5],
+            "created_at": r[6].isoformat() if r[6] else None
+        } for r in rows]}, 200
+    except Exception as e:
+        print("Database Error:", e)
+        return {"error": "An error occurred while listing transactions"}, 500
     finally:
         if conn:
             conn.close()
