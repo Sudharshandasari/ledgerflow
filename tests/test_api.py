@@ -1,3 +1,4 @@
+from decimal import Decimal
 import sys, os, uuid
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app import app
@@ -53,3 +54,29 @@ def test_isolation_and_overspend():
     # overspend rejected
     r = client.post("/transactions", json={"account_id": account_id, "type": "expense", "amount": 9999, "category": "big"}, headers=h1)
     assert r.status_code == 400
+
+def test_delete_transaction_reverses_balance():
+    h1 = make_user()
+    h2 = make_user()
+    r = client.post("/accounts", json={"name": "Cash", "type": "cash", "balance": 5000}, headers=h1)
+    account_id = r.get_json()["account"]["id"]
+
+    r = client.post("/transactions", json={"account_id": account_id, "type": "expense", "amount": 500, "category": "food"}, headers=h1)
+    tx_id = r.get_json()["transaction"]["id"]
+    assert r.get_json()["transaction"]["new_balance"] == "4500"
+
+    # other user cannot delete it
+    assert client.delete(f"/transactions/{tx_id}", headers=h2).status_code == 404
+    # no token
+    assert client.delete(f"/transactions/{tx_id}").status_code == 401
+
+    # owner deletes expense, money comes back
+    r = client.delete(f"/transactions/{tx_id}", headers=h1)
+    assert r.status_code == 200, r.get_json()
+    assert Decimal(r.get_json()["new_balance"]) == Decimal("5000")
+
+    # deleting again is 404, report now empty
+    assert client.delete(f"/transactions/{tx_id}", headers=h1).status_code == 404
+    data = client.get("/reports/summary", headers=h1).get_json()
+    assert Decimal(data["total_expense"]) == Decimal("0")
+    assert Decimal(data["total_balance"]) == Decimal("5000")

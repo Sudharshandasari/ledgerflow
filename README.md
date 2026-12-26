@@ -10,7 +10,7 @@ Personal finance REST API with Flask and PostgreSQL. Users create accounts, reco
 
 ## Features
 - Register/login, protected routes return 401 without valid token
-- Create/list accounts, create/list transactions
+- Create/list accounts, create/list/delete transactions
 - Overspend rejected 400, other user's account 404
 - Report: total income, expense, net, balance, by category
 
@@ -49,6 +49,7 @@ Auth header: Authorization: Bearer <token>
 | GET | /accounts | Yes | List my accounts |
 | POST | /transactions | Yes | Create income/expense, updates balance |
 | GET | /transactions | Yes | List my transactions |
+| DELETE | /transactions/<id> | Yes | Delete transaction, reverses balance |
 | GET | /reports/summary | Yes | Totals, net, balance, by category |
 
 See DESIGN.md for planned features and decisions.

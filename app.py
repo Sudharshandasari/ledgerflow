@@ -401,6 +401,52 @@ def list_transactions():
         if conn:
             conn.close()
 
+@app.route("/transactions/<int:tx_id>", methods=["DELETE"])
+def delete_transaction(tx_id):
+    user_id, error = get_current_user_id()
+    if error:
+        return error
+    conn = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT account_id, type, amount FROM transactions WHERE id=%s AND user_id=%s FOR UPDATE",
+            (tx_id, user_id))
+        row = cursor.fetchone()
+        if not row:
+            conn.rollback()
+            return {"error": "Transaction not found"}, 404
+        account_id, tx_type, amount = row
+
+        cursor.execute(
+            "SELECT balance FROM accounts WHERE id=%s AND user_id=%s FOR UPDATE",
+            (account_id, user_id))
+        acc = cursor.fetchone()
+        if not acc:
+            conn.rollback()
+            return {"error": "Account not found"}, 404
+
+        balance = acc[0] or Decimal("0")
+        # Reverse original effect: delete income subtracts, delete expense adds back
+        new_balance = balance - amount if tx_type == "income" else balance + amount
+        if new_balance < 0:
+            conn.rollback()
+            return {"error": "Cannot delete: balance would go negative"}, 400
+
+        cursor.execute("DELETE FROM transactions WHERE id=%s", (tx_id,))
+        cursor.execute("UPDATE accounts SET balance=%s WHERE id=%s", (new_balance, account_id))
+        conn.commit()
+        return {"deleted": tx_id, "new_balance": str(new_balance)}, 200
+    except Exception as e:
+        if conn:
+            conn.rollback()
+        print("Database Error:", e)
+        return {"error": "An error occurred while deleting transaction"}, 500
+    finally:
+        if conn:
+            conn.close()
+
 @app.route("/reports/summary", methods=["GET"])
 def report_summary():
     user_id, error = get_current_user_id()
