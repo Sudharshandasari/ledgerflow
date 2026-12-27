@@ -447,6 +447,89 @@ def delete_transaction(tx_id):
         if conn:
             conn.close()
 
+@app.route("/transactions/<int:tx_id>", methods=["PATCH"])
+def edit_transaction(tx_id):
+    user_id, error = get_current_user_id()
+    if error:
+        return error
+    data = request.get_json(silent=True) or {}
+    if not data:
+        return {"error": "No fields to update"}, 400
+    if "account_id" in data:
+        return {"error": "account_id cannot be changed"}, 400
+
+    conn = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT account_id, type, amount, category, description, created_at "
+            "FROM transactions WHERE id=%s AND user_id=%s FOR UPDATE",
+            (tx_id, user_id))
+        row = cursor.fetchone()
+        if not row:
+            conn.rollback()
+            return {"error": "Transaction not found"}, 404
+        account_id, old_type, old_amount, old_category, old_description, created_at = row
+
+        # Partial update: missing field keeps old value
+        new_type = str(data.get("type", old_type)).strip().lower()
+        new_category = str(data.get("category", old_category)).strip()
+        new_description = old_description
+        if "description" in data:
+            new_description = str(data.get("description") or "").strip() or None
+
+        if new_type not in ("income", "expense"):
+            conn.rollback()
+            return {"error": "type must be income or expense"}, 400
+        if not new_category:
+            conn.rollback()
+            return {"error": "category cannot be empty"}, 400
+        try:
+            new_amount = Decimal(str(data.get("amount", old_amount)))
+        except (InvalidOperation, TypeError, ValueError):
+            conn.rollback()
+            return {"error": "amount must be a number"}, 400
+        if new_amount <= 0:
+            conn.rollback()
+            return {"error": "amount must be greater than 0"}, 400
+
+        cursor.execute(
+            "SELECT balance FROM accounts WHERE id=%s AND user_id=%s FOR UPDATE",
+            (account_id, user_id))
+        acc = cursor.fetchone()
+        if not acc:
+            conn.rollback()
+            return {"error": "Account not found"}, 404
+
+        balance = acc[0] or Decimal("0")
+        # Reverse old effect, apply new effect
+        reversed_balance = balance - old_amount if old_type == "income" else balance + old_amount
+        new_balance = reversed_balance + new_amount if new_type == "income" else reversed_balance - new_amount
+        if new_balance < 0:
+            conn.rollback()
+            return {"error": "Insufficient balance"}, 400
+
+        cursor.execute(
+            "UPDATE transactions SET type=%s, amount=%s, category=%s, description=%s WHERE id=%s",
+            (new_type, new_amount, new_category, new_description, tx_id))
+        cursor.execute("UPDATE accounts SET balance=%s WHERE id=%s", (new_balance, account_id))
+        conn.commit()
+        return {"transaction": {
+            "id": tx_id, "account_id": account_id, "type": new_type,
+            "amount": str(new_amount), "category": new_category,
+            "description": new_description, "new_balance": str(new_balance),
+            "created_at": created_at.isoformat() if created_at else None
+        }}, 200
+    except Exception as e:
+        if conn:
+            conn.rollback()
+        print("Database Error:", e)
+        return {"error": "An error occurred while editing transaction"}, 500
+    finally:
+        if conn:
+            conn.close()
+
 @app.route("/reports/summary", methods=["GET"])
 def report_summary():
     user_id, error = get_current_user_id()

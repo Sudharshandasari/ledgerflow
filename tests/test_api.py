@@ -80,3 +80,37 @@ def test_delete_transaction_reverses_balance():
     data = client.get("/reports/summary", headers=h1).get_json()
     assert Decimal(data["total_expense"]) == Decimal("0")
     assert Decimal(data["total_balance"]) == Decimal("5000")
+
+def test_edit_transaction_adjusts_balance():
+    h1 = make_user()
+    h2 = make_user()
+    r = client.post("/accounts", json={"name": "Cash", "type": "cash", "balance": 5000}, headers=h1)
+    account_id = r.get_json()["account"]["id"]
+
+    r = client.post("/transactions", json={"account_id": account_id, "type": "expense", "amount": 500, "category": "food"}, headers=h1)
+    tx_id = r.get_json()["transaction"]["id"]
+    assert Decimal(r.get_json()["transaction"]["new_balance"]) == Decimal("4500")
+
+    # other user cannot edit, no token rejected
+    assert client.patch(f"/transactions/{tx_id}", json={"amount": 1}, headers=h2).status_code == 404
+    assert client.patch(f"/transactions/{tx_id}", json={"amount": 1}).status_code == 401
+
+    # expense 500 -> 800: balance 4500 + 500 - 800 = 4200
+    r = client.patch(f"/transactions/{tx_id}", json={"amount": 800, "category": "groceries"}, headers=h1)
+    assert r.status_code == 200, r.get_json()
+    assert Decimal(r.get_json()["transaction"]["new_balance"]) == Decimal("4200")
+    assert r.get_json()["transaction"]["category"] == "groceries"
+
+    # edit beyond balance rejected, nothing changes
+    r = client.patch(f"/transactions/{tx_id}", json={"amount": 99999}, headers=h1)
+    assert r.status_code == 400
+
+    # flip expense 800 -> income 800: 4200 + 800 + 800 = 5800
+    r = client.patch(f"/transactions/{tx_id}", json={"type": "income"}, headers=h1)
+    assert r.status_code == 200, r.get_json()
+    assert Decimal(r.get_json()["transaction"]["new_balance"]) == Decimal("5800")
+
+    # invalid values rejected
+    assert client.patch(f"/transactions/{tx_id}", json={"amount": -5}, headers=h1).status_code == 400
+    assert client.patch(f"/transactions/{tx_id}", json={"type": "gift"}, headers=h1).status_code == 400
+    assert client.patch("/transactions/99999999", json={"amount": 1}, headers=h1).status_code == 404
