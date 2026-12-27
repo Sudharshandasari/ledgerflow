@@ -114,3 +114,28 @@ def test_edit_transaction_adjusts_balance():
     assert client.patch(f"/transactions/{tx_id}", json={"amount": -5}, headers=h1).status_code == 400
     assert client.patch(f"/transactions/{tx_id}", json={"type": "gift"}, headers=h1).status_code == 400
     assert client.patch("/transactions/99999999", json={"amount": 1}, headers=h1).status_code == 404
+
+def test_filter_and_pagination():
+    headers = make_user()
+    r = client.post("/accounts", json={"name": "Cash", "type": "cash", "balance": 10000}, headers=headers)
+    account_id = r.get_json()["account"]["id"]
+    for amount, category in [(100, "food"), (200, "food"), (300, "travel")]:
+        client.post("/transactions", json={"account_id": account_id, "type": "expense", "amount": amount, "category": category}, headers=headers)
+    client.post("/transactions", json={"account_id": account_id, "type": "income", "amount": 1000, "category": "salary"}, headers=headers)
+
+    data = client.get("/transactions?category=food", headers=headers).get_json()
+    assert len(data["transactions"]) == 2
+    assert data["total"] == 2
+
+    data = client.get(f"/transactions?type=income&account_id={account_id}", headers=headers).get_json()
+    assert len(data["transactions"]) == 1
+
+    p1 = client.get("/transactions?limit=2&offset=0", headers=headers).get_json()
+    p2 = client.get("/transactions?limit=2&offset=2", headers=headers).get_json()
+    assert len(p1["transactions"]) == 2 and len(p2["transactions"]) == 2
+    assert p1["total"] == 4
+    assert {t["id"] for t in p1["transactions"]}.isdisjoint({t["id"] for t in p2["transactions"]})
+
+    assert client.get("/transactions?limit=0", headers=headers).status_code == 400
+    assert client.get("/transactions?limit=abc", headers=headers).status_code == 400
+    assert client.get("/transactions?type=gift", headers=headers).status_code == 400

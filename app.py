@@ -380,20 +380,44 @@ def list_transactions():
     user_id, error = get_current_user_id()
     if error:
         return error
+    tx_type = request.args.get("type")
+    category = request.args.get("category")
+    account_id = request.args.get("account_id")
+    if tx_type and tx_type not in ("income", "expense"):
+        return {"error": "type must be income or expense"}, 400
+    try:
+        limit = int(request.args.get("limit", 50))
+        offset = int(request.args.get("offset", 0))
+        account_id = int(account_id) if account_id else None
+    except ValueError:
+        return {"error": "limit, offset and account_id must be numbers"}, 400
+    if limit < 1 or limit > 100 or offset < 0:
+        return {"error": "limit must be 1-100 and offset must be >= 0"}, 400
+    where = ["user_id=%s"]
+    params = [user_id]
+    if tx_type:
+        where.append("type=%s"); params.append(tx_type)
+    if category:
+        where.append("category=%s"); params.append(category)
+    if account_id:
+        where.append("account_id=%s"); params.append(account_id)
+    where_sql = " AND ".join(where)
     conn = None
     try:
         conn = get_connection()
         cursor = conn.cursor()
-        cursor.execute("""
+        cursor.execute(f"SELECT COUNT(*) FROM transactions WHERE {where_sql}", params)
+        total = cursor.fetchone()[0]
+        cursor.execute(f"""
             SELECT id, account_id, type, amount, category, description, created_at
-            FROM transactions WHERE user_id=%s ORDER BY id DESC
-            """, (user_id,))
+            FROM transactions WHERE {where_sql} ORDER BY id DESC LIMIT %s OFFSET %s
+            """, params + [limit, offset])
         rows = cursor.fetchall()
         return {"transactions": [{
             "id": r[0], "account_id": r[1], "type": r[2], "amount": str(r[3]),
             "category": r[4], "description": r[5],
             "created_at": r[6].isoformat() if r[6] else None
-        } for r in rows]}, 200
+        } for r in rows], "total": total, "limit": limit, "offset": offset}, 200
     except Exception as e:
         print("Database Error:", e)
         return {"error": "An error occurred while listing transactions"}, 500
