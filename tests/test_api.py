@@ -139,3 +139,26 @@ def test_filter_and_pagination():
     assert client.get("/transactions?limit=0", headers=headers).status_code == 400
     assert client.get("/transactions?limit=abc", headers=headers).status_code == 400
     assert client.get("/transactions?type=gift", headers=headers).status_code == 400
+
+def test_report_date_filter():
+    headers = make_user()
+    r = client.post("/accounts", json={"name": "Cash", "type": "cash", "balance": 5000}, headers=headers)
+    account_id = r.get_json()["account"]["id"]
+    client.post("/transactions", json={"account_id": account_id, "type": "expense", "amount": 500, "category": "food"}, headers=headers)
+    client.post("/transactions", json={"account_id": account_id, "type": "income", "amount": 1000, "category": "salary"}, headers=headers)
+
+    # wide range includes today
+    data = client.get("/reports/summary?from=2000-01-01&to=2999-12-31", headers=headers).get_json()
+    assert Decimal(data["total_income"]) == Decimal("1000")
+    assert Decimal(data["total_expense"]) == Decimal("500")
+
+    # old range excludes today, balance still current
+    data = client.get("/reports/summary?from=2000-01-01&to=2000-12-31", headers=headers).get_json()
+    assert Decimal(data["total_income"]) == Decimal("0")
+    assert Decimal(data["total_expense"]) == Decimal("0")
+    assert data["by_category"] == []
+    assert Decimal(data["total_balance"]) == Decimal("5500")
+
+    # bad input is client error
+    assert client.get("/reports/summary?from=31-12-2026", headers=headers).status_code == 400
+    assert client.get("/reports/summary?from=2026-12-31&to=2026-12-01", headers=headers).status_code == 400

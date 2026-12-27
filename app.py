@@ -559,6 +559,14 @@ def report_summary():
     user_id, error = get_current_user_id()
     if error:
         return error
+    from datetime import date
+    try:
+        from_date = date.fromisoformat(request.args["from"]) if "from" in request.args else None
+        to_date = date.fromisoformat(request.args["to"]) if "to" in request.args else None
+    except ValueError:
+        return {"error": "Invalid date, use YYYY-MM-DD"}, 400
+    if from_date and to_date and from_date > to_date:
+        return {"error": "from must be before to"}, 400
     conn = None
     try:
         conn = get_connection()
@@ -566,17 +574,18 @@ def report_summary():
 
         cursor.execute("""
             SELECT type, COALESCE(SUM(amount), 0)
-            FROM transactions WHERE user_id=%s GROUP BY type
-            """, (user_id,))
+
+            FROM transactions WHERE user_id=%s  AND (%s::date IS NULL OR created_at::date >= %s) AND (%s::date IS NULL OR created_at::date <= %s) GROUP BY type
+            """, (user_id, from_date, from_date, to_date, to_date))
         totals = {row[0]: row[1] for row in cursor.fetchall()}
         total_income = totals.get("income", Decimal("0"))
         total_expense = totals.get("expense", Decimal("0"))
 
         cursor.execute("""
             SELECT category, type, SUM(amount), COUNT(*)
-            FROM transactions WHERE user_id=%s
+            FROM transactions WHERE user_id=%s AND (%s::date IS NULL OR created_at::date >= %s) AND (%s::date IS NULL OR created_at::date <= %s)
             GROUP BY category, type ORDER BY category, type
-            """, (user_id,))
+            """, (user_id,from_date, from_date, to_date, to_date))
         by_category = [{
             "category": r[0], "type": r[1],
             "total": str(r[2]), "count": r[3]
