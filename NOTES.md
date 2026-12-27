@@ -29,3 +29,26 @@ TOKEN=$(curl -s -X POST localhost:5000/login -H "Content-Type: application/json"
 
 ## Next
 - Pick next feature after summary report
+
+## Interview talking points
+- Built a personal finance API (LedgerFlow) with Flask + SQLAlchemy + PostgreSQL, JWT auth
+- Users own accounts; every query is scoped by user_id so one user cannot access another user's data
+- Transactions update account balance in the same DB transaction, so balance and history never disagree
+- Money uses Decimal, not float, to avoid rounding errors like 0.1 + 0.2 != 0.3
+- Summary report aggregates income/expense by category using SQL GROUP BY, not Python loops
+- Added optional from/to date filter: validates YYYY-MM-DD format, rejects from > to, filters created_at
+- total_balance is current balance (not date-filtered); income/expense/net respect the date range
+- Tests: 7 passing with pytest, covering auth, accounts, transactions, and summary filtering
+
+## Likely interview questions
+Q: Why Decimal for money?
+A: Float is binary and inexact; Decimal stores exact decimal values.
+
+Q: How do you prevent accessing another user's account?
+A: Filter by both account id AND current user id; return 404 if not owned.
+
+Q: Why aggregate in SQL instead of Python?
+A: Database is faster, less data transferred, uses indexes.
+
+Q: What if transaction insert succeeds but balance update fails?
+A: Both are in one DB transaction; commit only at the end, rollback on error.
