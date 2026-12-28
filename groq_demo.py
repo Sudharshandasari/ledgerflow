@@ -29,7 +29,33 @@ def list_transactions(limit=10):
     return {"transactions": [{"id":r[0],"account_id":r[1],"type":r[2],"amount":str(r[3]),
             "category":r[4],"description":r[5],"created_at":str(r[6])} for r in rows]}
 
-TOOLS = {"get_balance": get_balance, "list_transactions": list_transactions}
+def propose_transaction(account_id, type, amount, category, description=""):
+    from decimal import Decimal, InvalidOperation
+    if type not in ("income", "expense"):
+        return {"error": "type must be income or expense"}
+    try:
+        amt = Decimal(str(amount))
+    except InvalidOperation:
+        return {"error": "amount must be a number"}
+    if amt <= 0:
+        return {"error": "amount must be greater than 0"}
+    if not str(category).strip():
+        return {"error": "category required"}
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT id FROM accounts WHERE id=%s AND user_id=%s", (account_id, USER_ID))
+        if not cur.fetchone():
+            return {"error": "Account not found"}
+        cur.execute("""INSERT INTO pending_transactions(user_id,account_id,type,amount,category,description)
+                       VALUES (%s,%s,%s,%s,%s,%s) RETURNING id""",
+                    (USER_ID, account_id, type, amt, category.strip(), description.strip() or None))
+        pid = cur.fetchone()[0]
+        cur.execute("INSERT INTO audit_log(user_id,actor,action,pending_id,details) VALUES (%s,'agent','propose',%s,%s)",
+                    (USER_ID,pid,f"{type} {amt} {category.strip()}"))
+        conn.commit()
+    return {"pending_id": pid, "status": "pending", "message": "Awaiting human approval. Balance unchanged."}
+
+TOOLS = {"get_balance": get_balance, "list_transactions": list_transactions,
+         "propose_transaction": propose_transaction}
 
 def chat(messages):
     body = {
@@ -50,6 +76,19 @@ def chat(messages):
                 "parameters": {"type": "object", "properties": {
                     "limit": {"type": "integer", "description": "How many, max 50"}}},
             },
+        }, {
+            "type": "function",
+            "function": {
+                "name": "propose_transaction",
+                "description": "Propose a transaction for human approval. Does NOT move money or change balance.",
+                "parameters": {"type": "object", "properties": {
+                    "account_id": {"type": "integer"},
+                    "type": {"type": "string", "enum": ["income", "expense"]},
+                    "amount": {"type": "string", "description": "Amount in Rs, e.g. 50"},
+                    "category": {"type": "string"},
+                    "description": {"type": "string"}},
+                    "required": ["account_id", "type", "amount", "category"]},
+            },
         }],
     }
     req = urllib.request.Request(
@@ -66,7 +105,7 @@ def chat(messages):
 
 def ask(question):
     messages = [
-        {"role": "system", "content": "You are LedgerFlow assistant. Answer in one short line. Currency is Indian Rupees, use Rs."},
+        {"role": "system", "content": "You are LedgerFlow assistant. Answer in one short line. Currency is Indian Rupees, use Rs. Before propose_transaction, call get_balance first to get account_id if unknown. After propose_transaction, NEVER say added or done. Say proposed, pending approval, give pending_id."},
         {"role": "user", "content": question},
     ]
     for step in range(5):                # max 5 AI calls, no infinite loop

@@ -162,3 +162,12 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
 - while True input() loop, exit/quit/empty breaks
 - LIMIT: messages reset every ask(), no memory of previous question yet
 - Next: Lesson 6, propose_transaction write tool (approval only, never moves money)
+
+## Groq Lesson 6: propose_transaction (write tool, approval gate)
+- Copied propose_transaction from mcp_server.py: validation, account ownership check user_id, INSERT pending_transactions + audit_log, commit
+- Schema: account_id int, type enum income/expense, amount string, category, description; required except description
+- AI does not know account_id: system prompt says call get_balance first. Proven chain get_balance -> propose_transaction
+- Result pending_id=12 expense 50 food chai, verified in DB status=pending, balance unchanged 5300
+- AI said "Added" which is misleading: system prompt now NEVER say added/done, say proposed pending approval + pending_id
+- psql: no DATABASE_URL, use set -a; source .env; PGPASSWORD psql -h DB_HOST -p DB_PORT -U DB_USER -d DB_NAME
+- Next: approve/reject pending 12 through existing app, balance should become 5250 only after human approval
