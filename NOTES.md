@@ -103,3 +103,34 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
 ## Next
 - LLM agent demo (Groq tool-calling over MCP) OR audit log (agent actions recorded)
 - Frontend: SKIP, not in stamp
+
+## Groq API Key (AI pillar, start)
+- Key lives ONLY in .env as GROQ_API_KEY=gsk_... (no spaces, no quotes)
+- .env is gitignored: git status --short showed nothing after editing it = safe, will not go to GitHub
+- git status --short = "show changed files, short form". Empty output = clean
+- app.py already has load_dotenv(), so code reads it with os.getenv("GROQ_API_KEY")
+- NEVER hardcode key in .py, never paste key in chat/screenshot
+- Test key without code: source .env, then curl https://api.groq.com/openai/v1/models with Authorization: Bearer $GROQ_API_KEY
+- Result: Groq returned model list JSON = key works
+- Next: Lesson 1, first Groq chat call from Python (no tools yet)
+
+## Groq Lesson 1: First chat call
+- File groq_demo.py: load_dotenv() + os.getenv("GROQ_API_KEY"), POST to /openai/v1/chat/completions
+- Body: model + messages[] (system = rules for AI, user = question)
+- Answer lives at data["choices"][0]["message"]["content"]
+- BUG 1: 403 Forbidden with urllib, curl worked. Cause: robot User-Agent blocked. Fix: add "User-Agent": "Mozilla/5.0" header
+- BUG 2: 404 model_not_found. llama-3.1-8b-instant does not exist anymore. Models die, never trust memory
+- Debug rule: catch HTTPError and print e.read().decode(), server tells you the real reason. No guessing
+- List YOUR models: GET /openai/v1/models, print each id
+- Picked openai/gpt-oss-20b (chat). whisper=audio in, orpheus=audio out, prompt-guard=safety, not chat
+- Result: "I spent 200 on food" -> "Food."
+- Next: Lesson 2, tool calling. AI does not answer, AI asks to run get_balance
+
+## Groq Lesson 2: Tool calling
+- AI cannot run code. AI only asks: tool_calls[0].function.name = "get_balance", arguments = "{}"
+- No content in that reply, no user_id in arguments. Same security as MCP: agent cannot ask for another user
+- tool_call id = ticket number, reply must carry same id as tool_call_id
+- Loop: human asks -> AI asks for tool -> MY Python runs function -> send {"role":"tool", tool_call_id, content: result} -> AI answers human
+- Two Groq calls per question, messages list is the memory, append every step
+- get_balance() is FAKE 5300.00 for now. Next: real balance from DB, user_id from env like mcp_server.py
+- Interview: How does agent get data without DB access? It requests a tool, server executes scoped by owner user_id, returns only result
