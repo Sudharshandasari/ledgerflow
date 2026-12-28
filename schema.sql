@@ -34,3 +34,15 @@ CREATE TABLE IF NOT EXISTS budgets (
     created_at TIMESTAMPTZ DEFAULT now(),
     UNIQUE (user_id, category)
 );
+
+CREATE TABLE IF NOT EXISTS pending_transactions (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    account_id INTEGER NOT NULL REFERENCES accounts(id),
+    type TEXT NOT NULL CHECK (type IN ('income','expense')),
+    amount NUMERIC(12,2) NOT NULL CHECK (amount > 0),
+    category TEXT NOT NULL,
+    description TEXT,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+    created_at TIMESTAMPTZ DEFAULT now()
+);

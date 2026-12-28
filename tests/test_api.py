@@ -238,3 +238,38 @@ def test_csv_export():
     assert "expense,250.00,food" in text
     assert '"lunch, team"' in text  # csv module quotes commas
     assert "food" not in client.get("/transactions/export.csv", headers=other).get_data(as_text=True)
+
+def test_pending_approval_flow():
+    import jwt as pyjwt
+    from app import get_connection
+    h1 = make_user(); h2 = make_user()
+    r = client.post("/accounts", json={"name":"Cash","type":"cash","balance":1000}, headers=h1)
+    account_id = r.get_json()["account"]["id"]
+    user_id = pyjwt.decode(h1["Authorization"].split()[1], options={"verify_signature": False})["id"]
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("""INSERT INTO pending_transactions(user_id,account_id,type,amount,category)
+                       VALUES (%s,%s,'expense',200,'food') RETURNING id""", (user_id, account_id))
+        pid = cur.fetchone()[0]; conn.commit()
+    # balance unchanged before approval, other user cannot approve
+    assert client.get("/accounts", headers=h1).get_json()["accounts"][0]["balance"] == "1000.00"
+    assert client.post(f"/pending/{pid}/approve", headers=h2).status_code == 404
+    assert len(client.get("/pending", headers=h1).get_json()["pending"]) == 1
+    r = client.post(f"/pending/{pid}/approve", headers=h1)
+    assert r.status_code == 200 and r.get_json()["new_balance"] == "800.00"
+    # double approve blocked
+    assert client.post(f"/pending/{pid}/approve", headers=h1).status_code == 404
+
+def test_pending_reject():
+    import jwt as pyjwt
+    from app import get_connection
+    h1 = make_user()
+    r = client.post("/accounts", json={"name":"Cash","type":"cash","balance":500}, headers=h1)
+    account_id = r.get_json()["account"]["id"]
+    user_id = pyjwt.decode(h1["Authorization"].split()[1], options={"verify_signature": False})["id"]
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("""INSERT INTO pending_transactions(user_id,account_id,type,amount,category)
+                       VALUES (%s,%s,'expense',100,'food') RETURNING id""", (user_id, account_id))
+        pid = cur.fetchone()[0]; conn.commit()
+    assert client.post(f"/pending/{pid}/reject", headers=h1).status_code == 200
+    assert client.post(f"/pending/{pid}/approve", headers=h1).status_code == 404
+    assert client.get("/accounts", headers=h1).get_json()["accounts"][0]["balance"] == "500.00"

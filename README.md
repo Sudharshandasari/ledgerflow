@@ -66,7 +66,7 @@ Health check: GET /  |  Register: POST /register  |  Login: POST /login
 Note: Free tier spins down after inactivity, first request may take ~50s.
 
 ## MCP Server (Agentic, Read-Only)
-FastMCP server exposing LedgerFlow to AI agents: `list_accounts`, `get_balance`, `list_transactions`.
-Security: `user_id` is set by the owner via `LEDGERFLOW_USER_ID` env var, never passed by the agent, so an agent cannot access another user's accounts (IDOR-safe). No write tools: agents cannot move money.
+FastMCP server exposing LedgerFlow to AI agents: `list_accounts`, `get_balance`, `list_transactions`, `propose_transaction`.
+Security: `user_id` is set by the owner via `LEDGERFLOW_USER_ID` env var, never passed by the agent, so an agent cannot access another user's accounts (IDOR-safe). Agents cannot move money directly: `propose_transaction` creates a pending request, balance changes only after human approval via JWT-authenticated `POST /pending/<id>/approve` (reject: `/pending/<id>/reject`, list: `GET /pending`). Double-approval is blocked.
 Run: `pip install -r requirements-mcp.txt && python3 mcp_server.py`
 Demo: `python3 mcp_demo.py`

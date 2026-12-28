@@ -801,6 +801,58 @@ def export_transactions_csv():
         if conn:
             conn.close()
 
+@app.route("/pending", methods=["GET"])
+def list_pending():
+    user_id, error = get_current_user_id()
+    if error: return error
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("""SELECT id,account_id,type,amount,category,description,status,created_at
+                       FROM pending_transactions WHERE user_id=%s AND status='pending' ORDER BY id""", (user_id,))
+        return {"pending": [{"id":r[0],"account_id":r[1],"type":r[2],"amount":str(r[3]),
+                "category":r[4],"description":r[5],"status":r[6],"created_at":str(r[7])} for r in cur.fetchall()]}
+
+@app.route("/pending/<int:pid>/reject", methods=["POST"])
+def reject_pending(pid):
+    user_id, error = get_current_user_id()
+    if error: return error
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("""UPDATE pending_transactions SET status='rejected'
+                       WHERE id=%s AND user_id=%s AND status='pending' RETURNING id""", (pid, user_id))
+        row = cur.fetchone(); conn.commit()
+        return ({"id":row[0],"status":"rejected"},200) if row else ({"error":"Pending transaction not found"},404)
+
+@app.route("/pending/<int:pid>/approve", methods=["POST"])
+def approve_pending(pid):
+    user_id, error = get_current_user_id()
+    if error: return error
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("""SELECT account_id,type,amount,category,description FROM pending_transactions
+                       WHERE id=%s AND user_id=%s AND status='pending' FOR UPDATE""", (pid, user_id))
+        p = cur.fetchone()
+        if not p:
+            conn.rollback(); return {"error":"Pending transaction not found"},404
+        account_id, tx_type, amount, category, description = p
+        cur.execute("SELECT balance FROM accounts WHERE id=%s AND user_id=%s FOR UPDATE", (account_id, user_id))
+        row = cur.fetchone()
+        if not row:
+            conn.rollback(); return {"error":"Account not found"},404
+        new_balance = row[0] + amount if tx_type=="income" else row[0] - amount
+        if new_balance < 0:
+            conn.rollback(); return {"error":"Insufficient balance"},400
+        cur.execute("""INSERT INTO transactions(user_id,account_id,type,amount,category,description)
+                       VALUES (%s,%s,%s,%s,%s,%s) RETURNING id""",
+                    (user_id,account_id,tx_type,amount,category,description))
+        tx_id = cur.fetchone()[0]
+        cur.execute("UPDATE accounts SET balance=%s WHERE id=%s", (new_balance, account_id))
+        cur.execute("UPDATE pending_transactions SET status='approved' WHERE id=%s", (pid,))
+        conn.commit()
+        return {"pending_id":pid,"transaction_id":tx_id,"status":"approved","new_balance":str(new_balance)},200
+    finally:
+        conn.close()
+
+
 if __name__ =='__main__':
     app.run(host="0.0.0.0", port=int(os.getenv("PORT", 5000)), debug=os.getenv("FLASK_DEBUG") == "1")
 

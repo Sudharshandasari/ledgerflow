@@ -42,3 +42,28 @@ def list_transactions(limit: int = 10) -> list[dict]:
 
 if __name__ == "__main__":
     mcp.run()
+
+@mcp.tool()
+def propose_transaction(account_id: int, type: str, amount: str, category: str, description: str = "") -> dict:
+    """Propose a transaction for human approval. Does NOT move money or change balance."""
+    from decimal import Decimal, InvalidOperation
+    if type not in ("income", "expense"):
+        return {"error": "type must be income or expense"}
+    try:
+        amt = Decimal(amount)
+    except InvalidOperation:
+        return {"error": "amount must be a number"}
+    if amt <= 0:
+        return {"error": "amount must be greater than 0"}
+    if not category.strip():
+        return {"error": "category required"}
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT id FROM accounts WHERE id=%s AND user_id=%s", (account_id, USER_ID))
+        if not cur.fetchone():
+            return {"error": "Account not found"}
+        cur.execute("""INSERT INTO pending_transactions(user_id,account_id,type,amount,category,description)
+                       VALUES (%s,%s,%s,%s,%s,%s) RETURNING id""",
+                    (USER_ID, account_id, type, amt, category.strip(), description.strip() or None))
+        pid = cur.fetchone()[0]
+        conn.commit()
+    return {"pending_id": pid, "status": "pending", "message": "Awaiting human approval. Balance unchanged."}
