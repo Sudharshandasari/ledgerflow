@@ -222,3 +222,4 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
 - Parametrized validation: bad type, non-number, negative, zero, blank category all error before DB write
 - Propose: other user's account rejected, valid propose -> pending only, balance unchanged, audit agent/propose recorded
 - Full suite green
+- Standalone stdio MCP verified 4 tools; added tests/test_mcp_server.py regression test (needs requirements-mcp.txt installed)
