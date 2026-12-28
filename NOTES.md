@@ -216,3 +216,9 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
 - mcp_server.py now thin @mcp.tool wrappers; groq_demo.py thin wrappers preserving {"accounts"/"transactions"} dict shapes
 - SQL now exists in exactly one file (grep verify). Validation fix applies to both agents at once
 - Verified: core direct calls (5249, errors clean), mcp_demo 4 tools, groq balance + list work
+
+## Lesson 13: ledger_core tests
+- tests/test_ledger_core.py: reads+isolation (other user get_balance -> error), limit clamp
+- Parametrized validation: bad type, non-number, negative, zero, blank category all error before DB write
+- Propose: other user's account rejected, valid propose -> pending only, balance unchanged, audit agent/propose recorded
+- Full suite green
