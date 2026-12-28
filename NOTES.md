@@ -209,3 +209,10 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
 - mcp_demo imports mcp_server (__name__ != __main__), so all 4 tools showed, bug masked in testing
 - Fix: move main guard to end of file. Verified TOOLS list still 4 via demo
 - Also noted groq_demo.py vs mcp_server.py duplicate tool logic with diverged signatures, refactor to shared core pending
+
+## Lesson 12: shared ledger_core
+- Created ledger_core.py: get_connection, list_accounts, get_balance, list_transactions, propose_transaction, all take user_id first
+- Core normalizes category/description to str once (Groq copy could crash on non-string category)
+- mcp_server.py now thin @mcp.tool wrappers; groq_demo.py thin wrappers preserving {"accounts"/"transactions"} dict shapes
+- SQL now exists in exactly one file (grep verify). Validation fix applies to both agents at once
+- Verified: core direct calls (5249, errors clean), mcp_demo 4 tools, groq balance + list work
