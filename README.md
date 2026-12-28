@@ -65,8 +65,21 @@ API: https://ledgerflow-n3q3.onrender.com
 Health check: GET /  |  Register: POST /register  |  Login: POST /login
 Note: Free tier spins down after inactivity, first request may take ~50s.
 
-## MCP Server (Agentic, Read-Only)
-FastMCP server exposing LedgerFlow to AI agents: `list_accounts`, `get_balance`, `list_transactions`, `propose_transaction`.
-Security: `user_id` is set by the owner via `LEDGERFLOW_USER_ID` env var, never passed by the agent, so an agent cannot access another user's accounts (IDOR-safe). Agents cannot move money directly: `propose_transaction` creates a pending request, balance changes only after human approval via JWT-authenticated `POST /pending/<id>/approve` (reject: `/pending/<id>/reject`, list: `GET /pending`). Double-approval is blocked.
-Run: `pip install -r requirements-mcp.txt && python3 mcp_server.py`
-Demo: `python3 mcp_demo.py`
+## MCP Server + Agent (Agentic)
+FastMCP server (`mcp_server.py`) exposing LedgerFlow to AI agents via `ledger_core.py`:
+`list_accounts`, `get_balance`, `list_transactions`, `get_summary`, `propose_transaction`.
+New tools are auto-discovered by the agent, no agent code changes needed.
+
+Architecture: `groq_mcp_demo.py` (Groq LLM agent) -> MCP stdio -> `mcp_server.py` -> `ledger_core.py` -> PostgreSQL.
+Flask API (`app.py`) shares the same DB; human approval via `approve_cli.py` or JWT `POST /pending/<id>/approve`.
+
+Security:
+- `user_id` set by owner via `LEDGERFLOW_USER_ID` env var, never passed by agent (IDOR-safe)
+- Agents cannot move money: `propose_transaction` only creates a pending request + audit log
+- Approve/reject are human-only, never exposed as MCP tools; double-approval blocked
+- Tool args validated server-side (amount > 0, type enum, account ownership)
+
+Run MCP: `pip install -r requirements-mcp.txt && python3 mcp_server.py`
+Agent demo: `python3 groq_mcp_demo.py` (needs `GROQ_API_KEY`)
+Approve pendings: `python3 approve_cli.py`
+Tests: `python -m pytest -q`
