@@ -40,8 +40,6 @@ def list_transactions(limit: int = 10) -> list[dict]:
         return [{"id":r[0],"account_id":r[1],"type":r[2],"amount":str(r[3]),
                  "category":r[4],"description":r[5],"created_at":str(r[6])} for r in cur.fetchall()]
 
-if __name__ == "__main__":
-    mcp.run()
 
 @mcp.tool()
 def propose_transaction(account_id: int, type: str, amount: str, category: str, description: str = "") -> dict:
@@ -69,3 +67,6 @@ def propose_transaction(account_id: int, type: str, amount: str, category: str, 
                     (USER_ID,pid,f"{type} {amt} {category.strip()}"))
         conn.commit()
     return {"pending_id": pid, "status": "pending", "message": "Awaiting human approval. Balance unchanged."}
+
+if __name__ == "__main__":
+    mcp.run()
