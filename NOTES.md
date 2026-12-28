@@ -178,3 +178,9 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
 - audit_log pending 12: agent propose, then human approve. Full accountability chain
 - Agent read-back: get_balance 5250 + list_transactions limit 1 = chai 50. Multi-tool in one turn works
 - Port 5000 already had a server running; second python app.py exited, curl 401 = server up, auth required
+
+## Groq Lesson 8: conversation memory
+- Bug: ask() built fresh messages each turn, zero memory
+- Fix: HISTORY list at module level with system prompt, ask() appends user, tool calls/results, final assistant msg
+- Proven: turn 2 recalled question + Rs5250 answer, no tool call needed
+- Risk: history grows forever (cost/context limit), stale facts in history vs fresh tool data

@@ -103,15 +103,18 @@ def chat(messages):
         print(e.code, e.read().decode()); raise SystemExit
 
 
-def ask(question):
-    messages = [
+HISTORY = [
         {"role": "system", "content": "You are LedgerFlow assistant. Answer in one short line. Currency is Indian Rupees, use Rs. Before propose_transaction, call get_balance first to get account_id if unknown. After propose_transaction, NEVER say added or done. Say proposed, pending approval, give pending_id."},
-        {"role": "user", "content": question},
     ]
+
+def ask(question):
+    messages = HISTORY
+    messages.append({"role": "user", "content": question})
     for step in range(5):                # max 5 AI calls, no infinite loop
         msg = chat(messages)
         if not msg.get("tool_calls"):    # AI answered human, done
             print("AI answer:", msg.get("content"))
+            messages.append(msg)
             return
         messages.append(msg)
         for call in msg["tool_calls"]:   # AI may ask 2 tools at once
