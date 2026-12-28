@@ -15,15 +15,27 @@ secret_key = os.getenv("JWT_SECRET_KEY")
 app = Flask(__name__)
 
 def get_connection():
+    url = os.getenv("DATABASE_URL")
+    if url:
+        return psycopg.connect(url)
     return psycopg.connect(
-        dbname = os.getenv("DB_NAME"),
-        user = os.getenv("DB_USER"),
-        password = os.getenv("DB_PASSWORD"),
-        host = os.getenv("DB_HOST"),
-        port = os.getenv("DB_PORT")
+        dbname=os.getenv("DB_NAME"),
+        user=os.getenv("DB_USER"),
+        password=os.getenv("DB_PASSWORD"),
+        host=os.getenv("DB_HOST"),
+        port=os.getenv("DB_PORT")
     )
 
 
+
+def init_db():
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(42)")
+            cur.execute(open("schema.sql").read())
+        conn.commit()
+
+init_db()
 
 @app.route("/")
 
@@ -790,5 +802,5 @@ def export_transactions_csv():
             conn.close()
 
 if __name__ =='__main__':
-    app.run(debug=True)
+    app.run(host="0.0.0.0", port=int(os.getenv("PORT", 5000)), debug=os.getenv("FLASK_DEBUG") == "1")
 
