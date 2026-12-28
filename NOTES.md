@@ -62,3 +62,7 @@ A: Both are in one DB transaction; commit only at the end, rollback on error.
 - Table budgets, UNIQUE(user_id, category): one budget per category per user.
 - POST /budgets upserts via ON CONFLICT DO UPDATE, no duplicate rows.
 - GET /budgets LEFT JOINs this month's expenses (date_trunc month), spent/remaining/over_budget computed in SQL.
+
+## CI lesson
+- CREATE TABLE IF NOT EXISTS never alters existing tables. Local accounts.balance was NUMERIC (no scale), schema.sql said NUMERIC(12,2). Fresh CI DB exposed it: "4500" vs "4500.00".
+- Fix: ALTER TABLE locally, tests assert exact money format. CI = clean-room truth.

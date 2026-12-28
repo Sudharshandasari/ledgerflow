@@ -27,18 +27,18 @@ def test_full_flow_balance_and_report():
 
     r = client.post("/transactions", json={"account_id": account_id, "type": "expense", "amount": 500, "category": "food"}, headers=headers)
     assert r.status_code == 201
-    assert r.get_json()["transaction"]["new_balance"] == "4500"
+    assert r.get_json()["transaction"]["new_balance"] == "4500.00"
 
     r = client.post("/transactions", json={"account_id": account_id, "type": "income", "amount": 1000, "category": "salary"}, headers=headers)
     assert r.status_code == 201
-    assert r.get_json()["transaction"]["new_balance"] == "5500"
+    assert r.get_json()["transaction"]["new_balance"] == "5500.00"
 
     r = client.get("/reports/summary", headers=headers)
     data = r.get_json()
     assert data["total_income"] == "1000.00"
     assert data["total_expense"] == "500.00"
     assert data["net"] == "500.00"
-    assert data["total_balance"] == "5500"
+    assert data["total_balance"] == "5500.00"
 
 def test_isolation_and_overspend():
     h1 = make_user()
@@ -63,7 +63,7 @@ def test_delete_transaction_reverses_balance():
 
     r = client.post("/transactions", json={"account_id": account_id, "type": "expense", "amount": 500, "category": "food"}, headers=h1)
     tx_id = r.get_json()["transaction"]["id"]
-    assert r.get_json()["transaction"]["new_balance"] == "4500"
+    assert r.get_json()["transaction"]["new_balance"] == "4500.00"
 
     # other user cannot delete it
     assert client.delete(f"/transactions/{tx_id}", headers=h2).status_code == 404
@@ -188,8 +188,8 @@ def test_transfer_atomic():
 
     r = client.post("/transfers", json={"from_account_id": a, "to_account_id": b, "amount": 1500}, headers=h1)
     assert r.status_code == 200, r.get_json()
-    assert r.get_json()["from_balance"] == "3500"
-    assert r.get_json()["to_balance"] == "2500"
+    assert r.get_json()["from_balance"] == "3500.00"
+    assert r.get_json()["to_balance"] == "2500.00"
 
     # insufficient: balances must not change
     assert client.post("/transfers", json={"from_account_id": a, "to_account_id": b, "amount": 99999}, headers=h1).status_code == 400
@@ -201,7 +201,7 @@ def test_transfer_atomic():
     assert client.post("/transfers", json={"from_account_id": a, "to_account_id": b, "amount": 0}, headers=h1).status_code == 400
 
     data = client.get("/reports/summary", headers=h1).get_json()
-    assert data["total_balance"] == "6000"
+    assert data["total_balance"] == "6000.00"
 
 def test_budgets():
     assert client.get("/budgets").status_code == 401
