@@ -178,3 +178,27 @@ def test_monthly_report():
     assert m["expense"] == "200.00"
     assert m["net"] == "800.00"
     assert len(m["month"]) == 7  # YYYY-MM
+
+def test_transfer_atomic():
+    assert client.post("/transfers", json={}).status_code == 401
+    h1 = make_user(); h2 = make_user()
+    a = client.post("/accounts", json={"name": "Cash", "type": "cash", "balance": 5000}, headers=h1).get_json()["account"]["id"]
+    b = client.post("/accounts", json={"name": "Bank", "type": "bank", "balance": 1000}, headers=h1).get_json()["account"]["id"]
+    other = client.post("/accounts", json={"name": "X", "type": "cash", "balance": 0}, headers=h2).get_json()["account"]["id"]
+
+    r = client.post("/transfers", json={"from_account_id": a, "to_account_id": b, "amount": 1500}, headers=h1)
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["from_balance"] == "3500"
+    assert r.get_json()["to_balance"] == "2500"
+
+    # insufficient: balances must not change
+    assert client.post("/transfers", json={"from_account_id": a, "to_account_id": b, "amount": 99999}, headers=h1).status_code == 400
+    # same account
+    assert client.post("/transfers", json={"from_account_id": a, "to_account_id": a, "amount": 100}, headers=h1).status_code == 400
+    # other user's account
+    assert client.post("/transfers", json={"from_account_id": a, "to_account_id": other, "amount": 100}, headers=h1).status_code in (400, 404)
+    # zero / negative
+    assert client.post("/transfers", json={"from_account_id": a, "to_account_id": b, "amount": 0}, headers=h1).status_code == 400
+
+    data = client.get("/reports/summary", headers=h1).get_json()
+    assert data["total_balance"] == "6000"

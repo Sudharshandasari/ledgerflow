@@ -52,3 +52,8 @@ A: Database is faster, less data transferred, uses indexes.
 
 Q: What if transaction insert succeeds but balance update fails?
 A: Both are in one DB transaction; commit only at the end, rollback on error.
+
+## Transfer atomicity
+- Lock both account rows `SELECT ... ORDER BY id FOR UPDATE`: consistent lock order prevents deadlock on opposite transfers.
+- One commit after both updates; any failure rolls back, so money is never created or lost.
+- No income/expense rows for transfers, reports stay clean.

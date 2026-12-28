@@ -643,6 +643,55 @@ def report_monthly():
         if conn:
             conn.close()
 
+
+@app.route("/transfers", methods=["POST"])
+def transfer():
+    user_id, error = get_current_user_id()
+    if error:
+        return error
+    data = request.get_json() or {}
+    from_id, to_id = data.get("from_account_id"), data.get("to_account_id")
+    try:
+        amount = Decimal(str(data.get("amount")))
+    except (InvalidOperation, TypeError):
+        return {"error": "Invalid amount"}, 400
+    if not from_id or not to_id:
+        return {"error": "Missing required fields"}, 400
+    if from_id == to_id:
+        return {"error": "Cannot transfer to same account"}, 400
+    if amount <= 0:
+        return {"error": "Amount must be positive"}, 400
+    conn = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT id, balance FROM accounts
+            WHERE id IN (%s, %s) AND user_id=%s
+            ORDER BY id FOR UPDATE
+            """, (from_id, to_id, user_id))
+        rows = {r[0]: r[1] for r in cursor.fetchall()}
+        if len(rows) != 2:
+            conn.rollback()
+            return {"error": "Account not found"}, 404
+        if rows[from_id] < amount:
+            conn.rollback()
+            return {"error": "Insufficient balance"}, 400
+        cursor.execute("UPDATE accounts SET balance=balance-%s WHERE id=%s RETURNING balance", (amount, from_id))
+        from_balance = cursor.fetchone()[0]
+        cursor.execute("UPDATE accounts SET balance=balance+%s WHERE id=%s RETURNING balance", (amount, to_id))
+        to_balance = cursor.fetchone()[0]
+        conn.commit()
+        return {"from_balance": str(from_balance), "to_balance": str(to_balance)}, 200
+    except Exception as e:
+        if conn:
+            conn.rollback()
+        print("Database Error:", e)
+        return {"error": "An error occurred while transferring"}, 500
+    finally:
+        if conn:
+            conn.close()
+
 if __name__ =='__main__':
     app.run(debug=True)
 
