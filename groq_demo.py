@@ -104,7 +104,7 @@ def chat(messages):
 
 
 HISTORY = [
-        {"role": "system", "content": "You are LedgerFlow assistant. Answer in one short line. Currency is Indian Rupees, use Rs. Before propose_transaction, call get_balance first to get account_id if unknown. After propose_transaction, NEVER say added or done. Say proposed, pending approval, give pending_id."},
+        {"role": "system", "content": "You are LedgerFlow assistant. Answer in one short line. Currency is Indian Rupees, use Rs. ALWAYS call get_balance/list_transactions for balance or transaction questions, never answer financial data from memory. Before propose_transaction, call get_balance first to get account_id if unknown. After propose_transaction, NEVER say added or done. Say proposed, pending approval, give pending_id."},
     ]
 
 def ask(question):

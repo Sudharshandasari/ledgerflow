@@ -184,3 +184,6 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
 - Fix: HISTORY list at module level with system prompt, ask() appends user, tool calls/results, final assistant msg
 - Proven: turn 2 recalled question + Rs5250 answer, no tool call needed
 - Risk: history grows forever (cost/context limit), stale facts in history vs fresh tool data
+- Stale memory proven: 2nd "what is my balance?" answered from history, no tool call
+- Fix: system prompt "ALWAYS call get_balance/list_transactions... never answer financial data from memory"
+- Verified: both asks now call get_balance fresh. Prompt rules are soft though, model can still disobey
