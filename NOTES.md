@@ -171,3 +171,10 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
 - AI said "Added" which is misleading: system prompt now NEVER say added/done, say proposed pending approval + pending_id
 - psql: no DATABASE_URL, use set -a; source .env; PGPASSWORD psql -h DB_HOST -p DB_PORT -U DB_USER -d DB_NAME
 - Next: approve/reject pending 12 through existing app, balance should become 5250 only after human approval
+
+## Groq Lesson 7: human approval closes the loop
+- Login test1@example.com / test1234 (test account pattern from tests), POST /pending/12/approve with Bearer token
+- Approve result: status approved, transaction_id 206, new_balance 5250.00 (was 5300 before approval)
+- audit_log pending 12: agent propose, then human approve. Full accountability chain
+- Agent read-back: get_balance 5250 + list_transactions limit 1 = chai 50. Multi-tool in one turn works
+- Port 5000 already had a server running; second python app.py exited, curl 401 = server up, auth required
