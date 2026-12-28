@@ -10,9 +10,13 @@ Personal finance REST API with Flask and PostgreSQL. Users create accounts, reco
 
 ## Features
 - Register/login, protected routes return 401 without valid token
-- Create/list accounts, create/list/delete transactions
-- Overspend rejected 400, other user's account 404
+- Accounts: create/list, transfers between accounts (atomic, no money created or lost)
+- Transactions: create/list/delete/edit, filters (category, type, date range), pagination
+- Overspend rejected 400, other user's data 404, balance reversal on delete/edit
+- Monthly category budgets with spent/remaining/over-budget tracking
 - Report: total income, expense, net, balance, by category
+- CSV export of transactions
+- 11 pytest integration tests against real PostgreSQL
 
 ## Setup
     python3 -m venv .venv
