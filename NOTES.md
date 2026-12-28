@@ -79,7 +79,7 @@ Agentic AI Backend & Security Engineer: Backend 60% / AI 30% / Security 10%. No 
 
 ## Human Approval (Security pillar)
 - Agent proposes only: INSERT into pending_transactions, balance UNCHANGED
-- Human approves via JWT: POST /pending/<id>/approve | reject: /pending/<id>/reject | list: GET /pending
+- Human approves via JWT: POST /pending/{id}/approve | reject: /pending/{id}/reject | list: GET /pending
 - Approve reuses transaction logic: SELECT ... FOR UPDATE, insufficient-balance check,
   insert transaction + update balance + mark approved, ONE commit
 - Double-approve blocked: status must be 'pending', second approve = 404
