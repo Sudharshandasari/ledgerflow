@@ -9,4 +9,4 @@ def test_standalone_mcp_registers_all_tools():
         async with Client(Path(__file__).parent.parent / "mcp_server.py") as c:
             return [t.name for t in await c.list_tools()]
     assert asyncio.run(main()) == [
-        "list_accounts", "get_balance", "list_transactions", "propose_transaction"]
+        "list_accounts", "get_balance", "list_transactions", "get_summary", "propose_transaction"]

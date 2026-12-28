@@ -56,3 +56,18 @@ def propose_transaction(user_id, account_id, type, amount, category, description
                     (user_id, pid, f"{type} {amt} {category}"))
         conn.commit()
     return {"pending_id": pid, "status": "pending", "message": "Awaiting human approval. Balance unchanged."}
+
+def get_summary(user_id, days=30):
+    days = max(1, min(int(days), 365))
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("""SELECT type, COALESCE(SUM(amount),0) FROM transactions
+                       WHERE user_id=%s AND created_at >= NOW() - (%s || ' days')::interval
+                       GROUP BY type""", (user_id, days))
+        totals = {r[0]: r[1] for r in cur.fetchall()}
+        cur.execute("""SELECT category, type, SUM(amount), COUNT(*) FROM transactions
+                       WHERE user_id=%s AND created_at >= NOW() - (%s || ' days')::interval
+                       GROUP BY category, type ORDER BY SUM(amount) DESC""", (user_id, days))
+        by_category = [{"category":r[0],"type":r[1],"total":str(r[2]),"count":r[3]} for r in cur.fetchall()]
+    income = totals.get("income", Decimal("0")); expense = totals.get("expense", Decimal("0"))
+    return {"days": days, "total_income": str(income), "total_expense": str(expense),
+            "net": str(income-expense), "by_category": by_category}

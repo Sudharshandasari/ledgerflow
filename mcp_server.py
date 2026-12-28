@@ -24,6 +24,12 @@ def list_transactions(limit: int = 10) -> list[dict]:
     """List my recent transactions, max 50. Read-only."""
     return core.list_transactions(USER_ID, limit)
 
+
+@mcp.tool()
+def get_summary(days: int = 30) -> dict:
+    """Income/expense totals and per-category breakdown for last N days (max 365). Read-only."""
+    return core.get_summary(USER_ID, days)
+
 @mcp.tool()
 def propose_transaction(account_id: int, type: Literal["income", "expense"], amount: str, category: str, description: str = "") -> dict:
     """Propose a transaction for human approval. Does NOT move money or change balance."""

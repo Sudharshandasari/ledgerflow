@@ -235,3 +235,9 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
 - Human-only: approve/reject NEVER exposed as MCP/agent tools, agent can only propose
 - Verify pendings from DB/API, never trust agent's claimed pending_id alone
 - Rejected test pendings 14 (auto 30) and 26 (metro 20), balance stays 5249
+
+## Lesson 16: get_summary tool
+- core.get_summary(user_id, days=30): clamp 1-365, totals + by_category via SQL SUM/GROUP BY, Decimal as str
+- MCP wrapper only; groq_mcp_demo.py unchanged, discovered get_summary automatically
+- Verified: income 1000, expense 751 (food 750x3, test 1), net 249; agent answered breakdown correctly
+- Aggregation in SQL, not LLM arithmetic over transaction lists
