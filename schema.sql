@@ -46,3 +46,13 @@ CREATE TABLE IF NOT EXISTS pending_transactions (
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
     created_at TIMESTAMPTZ DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    actor TEXT NOT NULL CHECK (actor IN ('agent','human')),
+    action TEXT NOT NULL,
+    pending_id INTEGER,
+    details TEXT,
+    created_at TIMESTAMPTZ DEFAULT now()
+);

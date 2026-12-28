@@ -818,7 +818,10 @@ def reject_pending(pid):
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute("""UPDATE pending_transactions SET status='rejected'
                        WHERE id=%s AND user_id=%s AND status='pending' RETURNING id""", (pid, user_id))
-        row = cur.fetchone(); conn.commit()
+        row = cur.fetchone()
+        if row:
+            cur.execute("INSERT INTO audit_log(user_id,actor,action,pending_id) VALUES (%s,'human','reject',%s)", (user_id,pid))
+        conn.commit()
         return ({"id":row[0],"status":"rejected"},200) if row else ({"error":"Pending transaction not found"},404)
 
 @app.route("/pending/<int:pid>/approve", methods=["POST"])
@@ -847,10 +850,23 @@ def approve_pending(pid):
         tx_id = cur.fetchone()[0]
         cur.execute("UPDATE accounts SET balance=%s WHERE id=%s", (new_balance, account_id))
         cur.execute("UPDATE pending_transactions SET status='approved' WHERE id=%s", (pid,))
+        cur.execute("INSERT INTO audit_log(user_id,actor,action,pending_id,details) VALUES (%s,'human','approve',%s,%s)",
+                    (user_id,pid,f"{tx_type} {amount} {category}"))
         conn.commit()
         return {"pending_id":pid,"transaction_id":tx_id,"status":"approved","new_balance":str(new_balance)},200
     finally:
         conn.close()
+
+
+@app.route("/audit", methods=["GET"])
+def list_audit():
+    user_id, error = get_current_user_id()
+    if error: return error
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("""SELECT id,actor,action,pending_id,details,created_at FROM audit_log
+                       WHERE user_id=%s ORDER BY id DESC LIMIT 50""", (user_id,))
+        return {"audit": [{"id":r[0],"actor":r[1],"action":r[2],"pending_id":r[3],
+                "details":r[4],"created_at":str(r[5])} for r in cur.fetchall()]}
 
 
 if __name__ =='__main__':

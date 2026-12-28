@@ -65,5 +65,7 @@ def propose_transaction(account_id: int, type: str, amount: str, category: str, 
                        VALUES (%s,%s,%s,%s,%s,%s) RETURNING id""",
                     (USER_ID, account_id, type, amt, category.strip(), description.strip() or None))
         pid = cur.fetchone()[0]
+        cur.execute("INSERT INTO audit_log(user_id,actor,action,pending_id,details) VALUES (%s,'agent','propose',%s,%s)",
+                    (USER_ID,pid,f"{type} {amt} {category.strip()}"))
         conn.commit()
     return {"pending_id": pid, "status": "pending", "message": "Awaiting human approval. Balance unchanged."}

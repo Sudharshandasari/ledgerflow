@@ -273,3 +273,25 @@ def test_pending_reject():
     assert client.post(f"/pending/{pid}/reject", headers=h1).status_code == 200
     assert client.post(f"/pending/{pid}/approve", headers=h1).status_code == 404
     assert client.get("/accounts", headers=h1).get_json()["accounts"][0]["balance"] == "500.00"
+
+def test_audit_log():
+    import jwt as pyjwt
+    from app import get_connection
+    h1 = make_user(); h2 = make_user()
+    r = client.post("/accounts", json={"name":"Cash","type":"cash","balance":500}, headers=h1)
+    account_id = r.get_json()["account"]["id"]
+    user_id = pyjwt.decode(h1["Authorization"].split()[1], options={"verify_signature": False})["id"]
+    pids = []
+    with get_connection() as conn, conn.cursor() as cur:
+        for amt in (100, 50):
+            cur.execute("""INSERT INTO pending_transactions(user_id,account_id,type,amount,category)
+                           VALUES (%s,%s,'expense',%s,'food') RETURNING id""", (user_id, account_id, amt))
+            pids.append(cur.fetchone()[0])
+        conn.commit()
+    assert client.post(f"/pending/{pids[0]}/approve", headers=h1).status_code == 200
+    assert client.post(f"/pending/{pids[1]}/reject", headers=h1).status_code == 200
+    audit = client.get("/audit", headers=h1).get_json()["audit"]
+    assert [(a["actor"],a["action"],a["pending_id"]) for a in audit] == [
+        ("human","reject",pids[1]), ("human","approve",pids[0])]
+    assert client.get("/audit", headers=h2).get_json()["audit"] == []
+    assert client.get("/audit").status_code == 401
