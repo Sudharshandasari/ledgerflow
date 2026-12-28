@@ -153,3 +153,12 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
 - Proven: balance question -> get_balance {}, transactions question -> list_transactions {limit:3}
 - Arguments are AI-filled, so NEVER trust them: clamp limit, validate type/amount, user_id never an argument
 - Next: Lesson 5, loop + chat input (ask many questions, AI may call tool multiple times or none)
+
+## Groq Lesson 5: Agent loop + chat input
+- ask(question): for step in range(5), max steps guard against infinite loop
+- If no tool_calls: AI answered human, return. If tool_calls: run each, append tool results, loop again
+- AI may ask 0 tools (hi), 1 tool, or 2 tools (balance + last 2 transactions proven)
+- Unknown tool guard: result={"error":...} sent back to AI instead of crash
+- while True input() loop, exit/quit/empty breaks
+- LIMIT: messages reset every ask(), no memory of previous question yet
+- Next: Lesson 6, propose_transaction write tool (approval only, never moves money)

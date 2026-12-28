@@ -63,22 +63,33 @@ def chat(messages):
     except urllib.error.HTTPError as e:
         print(e.code, e.read().decode()); raise SystemExit
 
-messages = [
-    {"role": "system", "content": "You are LedgerFlow assistant. Answer in one short line. Currency is Indian Rupees, use Rs."},
-    {"role": "user", "content": "Show my last 3 transactions"},
-]
 
-msg = chat(messages)                     # 1st call: AI asks for tool
-call = msg["tool_calls"][0]
-name = call["function"]["name"]
-args = json.loads(call["function"]["arguments"] or "{}")
-print("AI wants:", name, args)
+def ask(question):
+    messages = [
+        {"role": "system", "content": "You are LedgerFlow assistant. Answer in one short line. Currency is Indian Rupees, use Rs."},
+        {"role": "user", "content": question},
+    ]
+    for step in range(5):                # max 5 AI calls, no infinite loop
+        msg = chat(messages)
+        if not msg.get("tool_calls"):    # AI answered human, done
+            print("AI answer:", msg.get("content"))
+            return
+        messages.append(msg)
+        for call in msg["tool_calls"]:   # AI may ask 2 tools at once
+            name = call["function"]["name"]
+            args = json.loads(call["function"]["arguments"] or "{}")
+            print("AI wants:", name, args)
+            if name not in TOOLS:
+                result = {"error": f"Unknown tool {name}"}
+            else:
+                result = TOOLS[name](**args)
+            print("Tool result:", result)
+            messages.append({"role": "tool", "tool_call_id": call["id"],
+                             "content": json.dumps(result)})
+    print("Stopped: too many steps")
 
-result = TOOLS[name](**args)             # YOUR code runs it, AI never does
-print("Tool result:", result)
-
-messages.append(msg)                     # remember AI's ask
-messages.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps(result)})
-
-msg2 = chat(messages)                    # 2nd call: AI reads result, answers human
-print("AI answer:", msg2["content"])
+while True:
+    q = input("You: ").strip()
+    if q in ("exit", "quit", ""):
+        break
+    ask(q)
