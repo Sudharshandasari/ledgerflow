@@ -134,3 +134,12 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
 - Two Groq calls per question, messages list is the memory, append every step
 - get_balance() is FAKE 5300.00 for now. Next: real balance from DB, user_id from env like mcp_server.py
 - Interview: How does agent get data without DB access? It requests a tool, server executes scoped by owner user_id, returns only result
+
+## Groq Lesson 3: Real balance from DB
+- Copied get_connection() + USER_ID pattern from mcp_server.py, did not invent new
+- USER_ID = int(os.environ["LEDGERFLOW_USER_ID"]), owner sets it, agent arguments still {}
+- get_balance() now: SELECT id,name,type,balance FROM accounts WHERE user_id=%s, balance str(Decimal)
+- Result: My Cash 5300.00 real, AI answered from tool result only
+- BUG: AI said $5,300 after currency field removed. AI guesses missing data. Fix: system prompt "Currency is Indian Rupees, use Rs"
+- Rule: give AI facts in tool result / system, else it fills gaps by guessing
+- Next: Lesson 4, second tool list_transactions + tool router (AI picks which tool)

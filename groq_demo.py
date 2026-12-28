@@ -1,11 +1,24 @@
 import os, json, urllib.request, urllib.error
+import psycopg
 from dotenv import load_dotenv
 
 load_dotenv()
 key = os.getenv("GROQ_API_KEY")
 
+USER_ID = int(os.environ["LEDGERFLOW_USER_ID"])  # owner sets it, agent cannot change it
+
+def get_connection():
+    url = os.getenv("DATABASE_URL")
+    if url:
+        return psycopg.connect(url)
+    return psycopg.connect(dbname=os.getenv("DB_NAME"), user=os.getenv("DB_USER"),
+        password=os.getenv("DB_PASSWORD"), host=os.getenv("DB_HOST"), port=os.getenv("DB_PORT"))
+
 def get_balance():
-    return {"balance": "5300.00", "currency": "INR"}  # FAKE for now, real DB later
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT id,name,type,balance FROM accounts WHERE user_id=%s ORDER BY id", (USER_ID,))
+        rows = cur.fetchall()
+    return {"accounts": [{"id":r[0],"name":r[1],"type":r[2],"balance":str(r[3])} for r in rows]}
 
 def chat(messages):
     body = {
@@ -32,7 +45,7 @@ def chat(messages):
         print(e.code, e.read().decode()); raise SystemExit
 
 messages = [
-    {"role": "system", "content": "You are LedgerFlow assistant. Answer in one short line."},
+    {"role": "system", "content": "You are LedgerFlow assistant. Answer in one short line. Currency is Indian Rupees, use Rs."},
     {"role": "user", "content": "What is my current balance?"},
 ]
 
