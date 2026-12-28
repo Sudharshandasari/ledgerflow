@@ -59,3 +59,8 @@ Auth header: Authorization: Bearer <token>
 | GET | /reports/summary | Yes | Totals, net, balance, by category |
 
 See DESIGN.md for planned features and decisions.
+
+## Live Demo
+API: https://ledgerflow-n3q3.onrender.com
+Health check: GET /  |  Register: POST /register  |  Login: POST /login
+Note: Free tier spins down after inactivity, first request may take ~50s.
