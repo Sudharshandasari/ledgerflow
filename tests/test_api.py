@@ -162,3 +162,19 @@ def test_report_date_filter():
     # bad input is client error
     assert client.get("/reports/summary?from=31-12-2026", headers=headers).status_code == 400
     assert client.get("/reports/summary?from=2026-12-31&to=2026-12-01", headers=headers).status_code == 400
+
+def test_monthly_report():
+    assert client.get("/reports/monthly").status_code == 401
+    headers = make_user()
+    assert client.get("/reports/monthly", headers=headers).get_json() == {"months": []}
+    r = client.post("/accounts", json={"name": "Cash", "type": "cash", "balance": 5000}, headers=headers)
+    account_id = r.get_json()["account"]["id"]
+    client.post("/transactions", json={"account_id": account_id, "type": "income", "amount": 1000, "category": "salary"}, headers=headers)
+    client.post("/transactions", json={"account_id": account_id, "type": "expense", "amount": 200, "category": "food"}, headers=headers)
+    data = client.get("/reports/monthly", headers=headers).get_json()
+    assert len(data["months"]) == 1
+    m = data["months"][0]
+    assert m["income"] == "1000.00"
+    assert m["expense"] == "200.00"
+    assert m["net"] == "800.00"
+    assert len(m["month"]) == 7  # YYYY-MM

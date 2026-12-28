@@ -610,6 +610,39 @@ def report_summary():
         if conn:
             conn.close()
 
+
+@app.route("/reports/monthly", methods=["GET"])
+def report_monthly():
+    user_id, error = get_current_user_id()
+    if error:
+        return error
+    conn = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT TO_CHAR(DATE_TRUNC('month', created_at), 'YYYY-MM') AS month,
+                   COALESCE(SUM(amount) FILTER (WHERE type='income'), 0),
+                   COALESCE(SUM(amount) FILTER (WHERE type='expense'), 0)
+            FROM transactions
+            WHERE user_id=%s
+            GROUP BY DATE_TRUNC('month', created_at)
+            ORDER BY DATE_TRUNC('month', created_at)
+            """, (user_id,))
+        months = [{
+            "month": r[0],
+            "income": str(r[1]),
+            "expense": str(r[2]),
+            "net": str(r[1] - r[2])
+        } for r in cursor.fetchall()]
+        return {"months": months}, 200
+    except Exception as e:
+        print("Database Error:", e)
+        return {"error": "An error occurred while generating monthly report"}, 500
+    finally:
+        if conn:
+            conn.close()
+
 if __name__ =='__main__':
     app.run(debug=True)
 
