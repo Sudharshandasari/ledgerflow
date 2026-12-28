@@ -187,3 +187,11 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
 - Stale memory proven: 2nd "what is my balance?" answered from history, no tool call
 - Fix: system prompt "ALWAYS call get_balance/list_transactions... never answer financial data from memory"
 - Verified: both asks now call get_balance fresh. Prompt rules are soft though, model can still disobey
+
+## Groq Lesson 9: tool errors + model altering input
+- Tool call wrapped in try/except: exception -> {"error": ...} to model, chat survives, history stays valid
+- Validation in propose_transaction returns error dicts (type, amount>0, category, account ownership)
+- FAILURE: "expense -50" -> model silently sent amount 50, pending 13 created, validation never saw minus. Rejected it
+- Fix prompt: never change amount sign/value, amount<=0 ask clarification, do not propose. Echo type/amount/category/account/pending_id after propose
+- Verified: -50 now asks clarification; 30 auto proposed pending 14 with full echo
+- Lesson: model normalizes input before your code sees it. Human approval + echo is the real guard
