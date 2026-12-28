@@ -31,7 +31,7 @@ TOKEN=$(curl -s -X POST localhost:5000/login -H "Content-Type: application/json"
 - Pick next feature after summary report
 
 ## Interview talking points
-- Built a personal finance API (LedgerFlow) with Flask + SQLAlchemy + PostgreSQL, JWT auth
+- Built a personal finance API (LedgerFlow) with Flask + PostgreSQL (psycopg, raw SQL), JWT auth
 - Users own accounts; every query is scoped by user_id so one user cannot access another user's data
 - Transactions update account balance in the same DB transaction, so balance and history never disagree
 - Money uses Decimal, not float, to avoid rounding errors like 0.1 + 0.2 != 0.3
@@ -66,3 +66,40 @@ A: Both are in one DB transaction; commit only at the end, rollback on error.
 ## CI lesson
 - CREATE TABLE IF NOT EXISTS never alters existing tables. Local accounts.balance was NUMERIC (no scale), schema.sql said NUMERIC(12,2). Fresh CI DB exposed it: "4500" vs "4500.00".
 - Fix: ALTER TABLE locally, tests assert exact money format. CI = clean-room truth.
+
+## Stamp
+Agentic AI Backend & Security Engineer: Backend 60% / AI 30% / Security 10%. No frontend work.
+
+## MCP Server (AI pillar)
+- FastMCP server `mcp_server.py`, separate `requirements-mcp.txt` (prod stays slim)
+- Tools: list_accounts, get_balance, list_transactions, propose_transaction
+- KEY SECURITY: user_id from owner env var LEDGERFLOW_USER_ID, NEVER a tool argument.
+  Agent cannot even ask for another user. IDOR tested: other account = "Account not found"
+- Demo: python3 mcp_demo.py | Run: python3 mcp_server.py
+
+## Human Approval (Security pillar)
+- Agent proposes only: INSERT into pending_transactions, balance UNCHANGED
+- Human approves via JWT: POST /pending/<id>/approve | reject: /pending/<id>/reject | list: GET /pending
+- Approve reuses transaction logic: SELECT ... FOR UPDATE, insufficient-balance check,
+  insert transaction + update balance + mark approved, ONE commit
+- Double-approve blocked: status must be 'pending', second approve = 404
+- Other user approving = 404 (scoped by user_id)
+- Proven: 5500 -> propose 200 -> still 5500 -> approve -> 5300 -> approve again 404
+- Tests: 13 passed | Commit: 0c99c11 | Live: /pending returns 401 without token
+
+## Interview Q&A (new)
+Q: How do you stop an AI agent moving money?
+A: No write tool exists. Agent can only propose; execution needs human JWT approval.
+
+Q: How do you stop agent accessing other users?
+A: user_id is server-side config, not agent input. Every query also filters user_id.
+
+Q: Prompt injection makes agent propose huge expense?
+A: Worst case = a pending row. Human sees amount/category and rejects. Balance never touched.
+
+Q: Race condition, approve clicked twice?
+A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404.
+
+## Next
+- LLM agent demo (Groq tool-calling over MCP) OR audit log (agent actions recorded)
+- Frontend: SKIP, not in stamp
