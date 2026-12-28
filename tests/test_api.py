@@ -222,3 +222,19 @@ def test_budgets():
     assert data[0]["spent"] == "500.00"
     assert data[0]["remaining"] == "500.00"
     assert data[0]["over_budget"] is False
+
+def test_csv_export():
+    assert client.get("/transactions/export.csv").status_code == 401
+    h, other = make_user(), make_user()
+    acc = client.post("/accounts", json={"name": "Cash", "type": "cash", "balance": 10000}, headers=h).get_json()["account"]["id"]
+    client.post("/transactions", json={"account_id": acc, "type": "expense", "amount": 250, "category": "food", "description": "lunch, team"}, headers=h)
+
+    r = client.get("/transactions/export.csv", headers=h)
+    assert r.status_code == 200
+    assert r.content_type.startswith("text/csv")
+    assert "attachment" in r.headers["Content-Disposition"]
+    text = r.get_data(as_text=True)
+    assert text.splitlines()[0] == "id,account_id,type,amount,category,description,created_at"
+    assert "expense,250.00,food" in text
+    assert '"lunch, team"' in text  # csv module quotes commas
+    assert "food" not in client.get("/transactions/export.csv", headers=other).get_data(as_text=True)

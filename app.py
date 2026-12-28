@@ -1,12 +1,12 @@
 from decimal import Decimal, InvalidOperation
-import os
+import os, csv, io
 import psycopg
 from dotenv import load_dotenv
 import jwt
 
 
 
-from flask import Flask, request
+from flask import Flask, request, Response
 import bcrypt
 
 load_dotenv()
@@ -758,6 +758,33 @@ def list_budgets():
     except Exception as e:
         print("Database Error:", e)
         return {"error": "An error occurred while listing budgets"}, 500
+    finally:
+        if conn:
+            conn.close()
+
+
+@app.route("/transactions/export.csv", methods=["GET"])
+def export_transactions_csv():
+    user_id, error = get_current_user_id()
+    if error:
+        return error
+    conn = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT id, account_id, type, amount, category, description, created_at
+            FROM transactions WHERE user_id=%s ORDER BY id
+            """, (user_id,))
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow(["id", "account_id", "type", "amount", "category", "description", "created_at"])
+        writer.writerows(cursor.fetchall())
+        return Response(output.getvalue(), mimetype="text/csv",
+                        headers={"Content-Disposition": "attachment; filename=transactions.csv"})
+    except Exception as e:
+        print("Database Error:", e)
+        return {"error": "An error occurred while exporting transactions"}, 500
     finally:
         if conn:
             conn.close()
