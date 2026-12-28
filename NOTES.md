@@ -229,3 +229,9 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
 - Added Literal["income","expense"] to MCP propose so schema carries enum
 - Verified: balance (list_accounts + redundant get_balance), list last 2 (injection quoted as data), propose expense 20 metro -> pending 26, balance unchanged
 - Adding a tool to mcp_server.py now auto-appears to agent; system prompt still hand-written
+
+## Lesson 15: human approval CLI
+- approve_cli.py: login (getpass) -> GET /pending -> per-item approve/reject/skip via app test_client, no server needed
+- Human-only: approve/reject NEVER exposed as MCP/agent tools, agent can only propose
+- Verify pendings from DB/API, never trust agent's claimed pending_id alone
+- Rejected test pendings 14 (auto 30) and 26 (metro 20), balance stays 5249
