@@ -241,3 +241,8 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
 - MCP wrapper only; groq_mcp_demo.py unchanged, discovered get_summary automatically
 - Verified: income 1000, expense 751 (food 750x3, test 1), net 249; agent answered breakdown correctly
 - Aggregation in SQL, not LLM arithmetic over transaction lists
+
+## Lesson 17: README architecture docs + full history audit
+- Rewrote README MCP section: 5 tools, agent->MCP->core->Postgres architecture, security model, run commands
+- Full suite 23 passed, pushed 56c95a3
+- Audit: 51 commits, 19 files, 1976 lines, main synced with origin
