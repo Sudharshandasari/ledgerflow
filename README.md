@@ -1,5 +1,7 @@
 # LedgerFlow
 
+[![tests](https://github.com/Sudharshandasari/ledgerflow/actions/workflows/test.yml/badge.svg)](https://github.com/Sudharshandasari/ledgerflow/actions/workflows/test.yml)
+
 Personal finance REST API with Flask and PostgreSQL. Users create accounts, record income/expense transactions with atomic balance updates, and view summary reports. Each user only sees their own data.
 
 ## Tech Stack
