@@ -1,4 +1,5 @@
 import os
+from typing import Literal
 from dotenv import load_dotenv
 from fastmcp import FastMCP
 import ledger_core as core
@@ -24,7 +25,7 @@ def list_transactions(limit: int = 10) -> list[dict]:
     return core.list_transactions(USER_ID, limit)
 
 @mcp.tool()
-def propose_transaction(account_id: int, type: str, amount: str, category: str, description: str = "") -> dict:
+def propose_transaction(account_id: int, type: Literal["income", "expense"], amount: str, category: str, description: str = "") -> dict:
     """Propose a transaction for human approval. Does NOT move money or change balance."""
     return core.propose_transaction(USER_ID, account_id, type, amount, category, description)
 

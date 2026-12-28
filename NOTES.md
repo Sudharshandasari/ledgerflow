@@ -223,3 +223,9 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
 - Propose: other user's account rejected, valid propose -> pending only, balance unchanged, audit agent/propose recorded
 - Full suite green
 - Standalone stdio MCP verified 4 tools; added tests/test_mcp_server.py regression test (needs requirements-mcp.txt installed)
+
+## Lesson 14: Groq agent via MCP
+- groq_mcp_demo.py: discovers tools via Client(Path("mcp_server.py")), translates input_schema -> Groq parameters, no hardcoded schemas/TOOLS dict
+- Added Literal["income","expense"] to MCP propose so schema carries enum
+- Verified: balance (list_accounts + redundant get_balance), list last 2 (injection quoted as data), propose expense 20 metro -> pending 26, balance unchanged
+- Adding a tool to mcp_server.py now auto-appears to agent; system prompt still hand-written
