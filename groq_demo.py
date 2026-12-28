@@ -20,6 +20,17 @@ def get_balance():
         rows = cur.fetchall()
     return {"accounts": [{"id":r[0],"name":r[1],"type":r[2],"balance":str(r[3])} for r in rows]}
 
+def list_transactions(limit=10):
+    limit = max(1, min(int(limit), 50))
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("""SELECT id,account_id,type,amount,category,description,created_at
+                       FROM transactions WHERE user_id=%s ORDER BY id DESC LIMIT %s""", (USER_ID, limit))
+        rows = cur.fetchall()
+    return {"transactions": [{"id":r[0],"account_id":r[1],"type":r[2],"amount":str(r[3]),
+            "category":r[4],"description":r[5],"created_at":str(r[6])} for r in rows]}
+
+TOOLS = {"get_balance": get_balance, "list_transactions": list_transactions}
+
 def chat(messages):
     body = {
         "model": "openai/gpt-oss-20b",
@@ -30,6 +41,14 @@ def chat(messages):
                 "name": "get_balance",
                 "description": "Get the user's current LedgerFlow balance",
                 "parameters": {"type": "object", "properties": {}},
+            },
+        }, {
+            "type": "function",
+            "function": {
+                "name": "list_transactions",
+                "description": "List the user's recent transactions",
+                "parameters": {"type": "object", "properties": {
+                    "limit": {"type": "integer", "description": "How many, max 50"}}},
             },
         }],
     }
@@ -46,14 +65,16 @@ def chat(messages):
 
 messages = [
     {"role": "system", "content": "You are LedgerFlow assistant. Answer in one short line. Currency is Indian Rupees, use Rs."},
-    {"role": "user", "content": "What is my current balance?"},
+    {"role": "user", "content": "Show my last 3 transactions"},
 ]
 
 msg = chat(messages)                     # 1st call: AI asks for tool
 call = msg["tool_calls"][0]
-print("AI wants:", call["function"]["name"])
+name = call["function"]["name"]
+args = json.loads(call["function"]["arguments"] or "{}")
+print("AI wants:", name, args)
 
-result = get_balance()                   # YOUR code runs it, AI never does
+result = TOOLS[name](**args)             # YOUR code runs it, AI never does
 print("Tool result:", result)
 
 messages.append(msg)                     # remember AI's ask

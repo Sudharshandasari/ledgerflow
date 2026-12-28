@@ -143,3 +143,13 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
 - BUG: AI said $5,300 after currency field removed. AI guesses missing data. Fix: system prompt "Currency is Indian Rupees, use Rs"
 - Rule: give AI facts in tool result / system, else it fills gaps by guessing
 - Next: Lesson 4, second tool list_transactions + tool router (AI picks which tool)
+
+## Groq Lesson 4: Second tool + router
+- Added list_transactions(limit=10), copied query from mcp_server.py, limit clamped max(1,min(limit,50))
+- AI tool list now 2 tools, each with name + description + parameters schema. Description is how AI chooses
+- list_transactions schema: limit integer. AI extracted limit=3 from "last 3 transactions"
+- Router: name=call function name, args=json.loads(arguments), result=TOOLS[name](**args)
+- TOOLS dict = name -> my function. Unknown name would crash, add guard later
+- Proven: balance question -> get_balance {}, transactions question -> list_transactions {limit:3}
+- Arguments are AI-filled, so NEVER trust them: clamp limit, validate type/amount, user_id never an argument
+- Next: Lesson 5, loop + chat input (ask many questions, AI may call tool multiple times or none)
