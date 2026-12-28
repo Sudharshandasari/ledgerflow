@@ -25,3 +25,12 @@ CREATE TABLE IF NOT EXISTS transactions (
     description TEXT,
     created_at TIMESTAMPTZ DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS budgets (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    category TEXT NOT NULL,
+    monthly_limit NUMERIC(12,2) NOT NULL CHECK (monthly_limit > 0),
+    created_at TIMESTAMPTZ DEFAULT now(),
+    UNIQUE (user_id, category)
+);

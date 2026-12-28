@@ -692,6 +692,76 @@ def transfer():
         if conn:
             conn.close()
 
+
+@app.route("/budgets", methods=["POST"])
+def set_budget():
+    user_id, error = get_current_user_id()
+    if error:
+        return error
+    data = request.get_json(silent=True) or {}
+    category = str(data.get("category", "")).strip()
+    try:
+        limit = Decimal(str(data.get("monthly_limit")))
+    except (InvalidOperation, TypeError, ValueError):
+        return {"error": "monthly_limit must be a number"}, 400
+    if not category:
+        return {"error": "category is required"}, 400
+    if limit <= 0:
+        return {"error": "monthly_limit must be greater than 0"}, 400
+    conn = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO budgets (user_id, category, monthly_limit) VALUES (%s, %s, %s)
+            ON CONFLICT (user_id, category) DO UPDATE SET monthly_limit=EXCLUDED.monthly_limit
+            RETURNING id, category, monthly_limit
+            """, (user_id, category, limit))
+        row = cursor.fetchone()
+        conn.commit()
+        return {"budget": {"id": row[0], "category": row[1], "monthly_limit": str(row[2])}}, 201
+    except Exception as e:
+        if conn:
+            conn.rollback()
+        print("Database Error:", e)
+        return {"error": "An error occurred while saving budget"}, 500
+    finally:
+        if conn:
+            conn.close()
+
+@app.route("/budgets", methods=["GET"])
+def list_budgets():
+    user_id, error = get_current_user_id()
+    if error:
+        return error
+    conn = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT b.id, b.category, b.monthly_limit,
+                   COALESCE(SUM(t.amount), 0) AS spent
+            FROM budgets b
+            LEFT JOIN transactions t
+              ON t.user_id=b.user_id AND t.category=b.category AND t.type='expense'
+             AND t.created_at >= date_trunc('month', now())
+            WHERE b.user_id=%s
+            GROUP BY b.id, b.category, b.monthly_limit
+            ORDER BY b.category
+            """, (user_id,))
+        budgets = [{
+            "id": r[0], "category": r[1], "monthly_limit": str(r[2]),
+            "spent": str(r[3]), "remaining": str(r[2] - r[3]),
+            "over_budget": r[3] > r[2]
+        } for r in cursor.fetchall()]
+        return {"budgets": budgets}, 200
+    except Exception as e:
+        print("Database Error:", e)
+        return {"error": "An error occurred while listing budgets"}, 500
+    finally:
+        if conn:
+            conn.close()
+
 if __name__ =='__main__':
     app.run(debug=True)
 

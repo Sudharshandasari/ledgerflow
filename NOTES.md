@@ -57,3 +57,8 @@ A: Both are in one DB transaction; commit only at the end, rollback on error.
 - Lock both account rows `SELECT ... ORDER BY id FOR UPDATE`: consistent lock order prevents deadlock on opposite transfers.
 - One commit after both updates; any failure rolls back, so money is never created or lost.
 - No income/expense rows for transfers, reports stay clean.
+
+## Budgets
+- Table budgets, UNIQUE(user_id, category): one budget per category per user.
+- POST /budgets upserts via ON CONFLICT DO UPDATE, no duplicate rows.
+- GET /budgets LEFT JOINs this month's expenses (date_trunc month), spent/remaining/over_budget computed in SQL.

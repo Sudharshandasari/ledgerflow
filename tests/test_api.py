@@ -202,3 +202,23 @@ def test_transfer_atomic():
 
     data = client.get("/reports/summary", headers=h1).get_json()
     assert data["total_balance"] == "6000"
+
+def test_budgets():
+    assert client.get("/budgets").status_code == 401
+    h = make_user()
+    acc = client.post("/accounts", json={"name": "Cash", "type": "cash", "balance": 10000}, headers=h).get_json()["account"]["id"]
+    client.post("/transactions", json={"account_id": acc, "type": "expense", "amount": 500, "category": "food"}, headers=h)
+
+    r = client.post("/budgets", json={"category": "food", "monthly_limit": 2000}, headers=h)
+    assert r.status_code in (200, 201), r.get_json()
+    # upsert: same category updates, not duplicates
+    client.post("/budgets", json={"category": "food", "monthly_limit": 1000}, headers=h)
+    assert client.post("/budgets", json={"category": "food", "monthly_limit": 0}, headers=h).status_code == 400
+
+    data = client.get("/budgets", headers=h).get_json()["budgets"]
+    assert len(data) == 1
+    assert data[0]["category"] == "food"
+    assert data[0]["monthly_limit"] == "1000.00"
+    assert data[0]["spent"] == "500.00"
+    assert data[0]["remaining"] == "500.00"
+    assert data[0]["over_budget"] is False
