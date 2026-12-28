@@ -1,19 +1,19 @@
 databases:
-    - name: ledgerflow-db
+  - name: ledgerflow-db
     plan: free
 services:
-    - type: web
+  - type: web
     name: ledgerflow
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn app:app
     envVars:
-            - key: DATABASE_URL
+      - key: DATABASE_URL
         fromDatabase:
           name: ledgerflow-db
           property: connectionString
-            - key: JWT_SECRET_KEY
+      - key: JWT_SECRET_KEY
         generateValue: true
-            - key: PYTHON_VERSION
+      - key: PYTHON_VERSION
         value: "3.12.0"
