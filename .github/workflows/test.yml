@@ -1,0 +1,31 @@
+name: tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ledgerflow
+          POSTGRES_PASSWORD: ledgerflow
+          POSTGRES_DB: ledgerflow
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ledgerflow"
+          --health-interval 5s --health-timeout 5s --health-retries 5
+    env:
+      DB_NAME: ledgerflow
+      DB_USER: ledgerflow
+      DB_PASSWORD: ledgerflow
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      JWT_SECRET_KEY: ci-test-secret-not-for-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: PGPASSWORD=ledgerflow psql -h localhost -U ledgerflow -d ledgerflow -f schema.sql
+      - run: pytest -q
