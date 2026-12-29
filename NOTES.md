@@ -246,3 +246,10 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
 - Rewrote README MCP section: 5 tools, agent->MCP->core->Postgres architecture, security model, run commands
 - Full suite 23 passed, pushed 56c95a3
 - Audit: 51 commits, 19 files, 1976 lines, main synced with origin
+
+## Lesson 18: CI hermeticity, .env masks bugs
+- CI red #14-16, local green: test_mcp_server imports fastmcp (not in CI deps), subprocess needs LEDGERFLOW_USER_ID (only in local .env, gitignored)
+- monkeypatch.setenv does NOT cross FastMCP subprocess boundary: env stripped, local pass was load_dotenv() in mcp_server.py reading .env
+- Fix: StdioTransport(sys.executable, [mcp_server.py], env={**os.environ, "LEDGERFLOW_USER_ID": "1"}); CI installs requirements-mcp.txt
+- Simulate CI locally before pushing: PYTHON_DOTENV_DISABLED=1 pytest
+- Verified: CI #17 green, 23/23
