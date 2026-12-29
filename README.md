@@ -18,7 +18,7 @@ Personal finance REST API with Flask and PostgreSQL. Users create accounts, reco
 - Monthly category budgets with spent/remaining/over-budget tracking
 - Report: total income, expense, net, balance, by category
 - CSV export of transactions
-- 11 pytest integration tests against real PostgreSQL
+- 23 pytest integration tests against real PostgreSQL
 
 ## Setup
     python3 -m venv .venv
@@ -57,6 +57,16 @@ Auth header: Authorization: Bearer <token>
 | GET | /transactions | Yes | List my transactions |
 | DELETE | /transactions/<id> | Yes | Delete transaction, reverses balance |
 | GET | /reports/summary | Yes | Totals, net, balance, by category |
+| PATCH | /transactions/<id> | Yes | Edit transaction, adjusts balance |
+| GET | /reports/monthly | Yes | Monthly income/expense report |
+| POST | /transfers | Yes | Atomic transfer between my accounts |
+| POST | /budgets | Yes | Create monthly category budget |
+| GET | /budgets | Yes | List budgets with spent/remaining |
+| GET | /transactions/export.csv | Yes | Export transactions as CSV |
+| GET | /pending | Yes | List agent-proposed pending transactions |
+| POST | /pending/<id>/approve | Yes | Human-only approve pending |
+| POST | /pending/<id>/reject | Yes | Human-only reject pending |
+| GET | /audit | Yes | Audit log of agent proposals/decisions |
 
 See DESIGN.md for planned features and decisions.
 
