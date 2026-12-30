@@ -275,3 +275,8 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
 - JSON lines = one event per line, easy to search/parse: tail, grep propose_transaction agent.log
 - agent.log is gitignored: private financial data, grows forever, not source code.
 - Shell commands typed inside the AI chat go to the AI. exit first.
+
+## Lesson 21: Retries with backoff (2026-12-30)
+- chat() retries HTTP 429 (rate limit) and 5xx (server error): wait 2s, 4s, 8s, max 3 retries.
+- Other errors (401 bad key, 400 bad request) fail immediately: retrying cannot fix them.
+- Backoff = wait longer each time, gives the server room to recover.

@@ -1,4 +1,4 @@
-import os, json, asyncio, datetime, urllib.request, urllib.error
+import os, json, asyncio, datetime, time, urllib.request, urllib.error
 from pathlib import Path
 from dotenv import load_dotenv
 from fastmcp import Client
@@ -18,11 +18,18 @@ def chat(messages, tools):
     req = urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",
         data=json.dumps(body).encode(),
         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json", "User-Agent": "Mozilla/5.0"})
-    try:
-        with urllib.request.urlopen(req) as r:
-            return json.load(r)["choices"][0]["message"]
-    except urllib.error.HTTPError as e:
-        print(e.code, e.read().decode()); raise SystemExit
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(req) as r:
+                return json.load(r)["choices"][0]["message"]
+        except urllib.error.HTTPError as e:
+            body = e.read().decode()
+            if e.code != 429 and e.code < 500:
+                print(e.code, body); raise SystemExit
+            wait = 2 ** (attempt + 1)
+            print(f"HTTP {e.code}, retry {attempt + 1}/3 in {wait}s")
+            time.sleep(wait)
+    print("Groq still failing after retries"); raise SystemExit
 
 async def main():
     async with Client(Path("mcp_server.py")) as c:
