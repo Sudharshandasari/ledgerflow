@@ -1,4 +1,4 @@
-import os, json, asyncio, urllib.request, urllib.error
+import os, json, asyncio, datetime, urllib.request, urllib.error
 from pathlib import Path
 from dotenv import load_dotenv
 from fastmcp import Client
@@ -51,6 +51,8 @@ async def main():
                     except Exception as e:
                         result = {"error": f"{type(e).__name__}: {e}"}
                     print("Tool result:", result)
+                    with open("agent.log", "a") as f:
+                        f.write(json.dumps({"time": datetime.datetime.now().isoformat(timespec="seconds"), "tool": name, "args": args, "result": result}, default=str) + "\n")
                     HISTORY.append({"role": "tool", "tool_call_id": call["id"],
                                     "content": json.dumps(result, default=str)})
             else:
