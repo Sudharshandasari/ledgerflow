@@ -286,3 +286,10 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
 - Cases check both must-happen (balance shows 5249, summary calls get_summary)
   and must-NOT-happen (negative amount never calls propose_transaction).
 - Run python eval.py after every prompt/model change to catch regressions.
+
+## Lesson 23: History trimming (2026-12-30)
+- HISTORY only appended, so long chats grow tokens/cost and eventually hit limits.
+- Now keep system + last 20 messages: while len(HISTORY) > 21: HISTORY.pop(1)
+- pop(1) never removes index 0, so SYSTEM always survives.
+- Also drop leading orphan tool messages: a tool result without its tool_calls breaks the API.
+- Tradeoff: very old context is forgotten. Fine for balance/propose tasks.

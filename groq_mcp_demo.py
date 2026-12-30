@@ -43,6 +43,8 @@ async def main():
             if q in ("exit", "quit", ""):
                 break
             HISTORY.append({"role": "user", "content": q})
+            while len(HISTORY) > 21: HISTORY.pop(1)
+            while len(HISTORY) > 1 and HISTORY[1].get("role") == "tool": HISTORY.pop(1)
             for step in range(5):
                 msg = chat(HISTORY, tools)
                 if not msg.get("tool_calls"):
