@@ -310,3 +310,21 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
   not must_not propose (model behavior, brittle).
 - Proposing is safe anyway: pending only, human approves, balance unchanged.
 - Result: eval 4/4, tests 24 passed, commit dab7a64.
+
+## Remaining to finish (2026-12-30)
+Core done: REST API, MCP server, agent, human approval, evals, CI,
+retries, observability, injection amount cap.
+
+Worth finishing:
+- [ ] Lesson 26: indirect injection (malicious text in transaction description)
+- [ ] Description max length validation in ledger_core (e.g. 200 chars)
+- [ ] .env.example with names only, no values
+- [ ] Confirm agent.log is gitignored, not tracked
+- [ ] README demo: transcript propose -> approve -> balance changes
+
+Nice, not necessary:
+- [ ] Move groq_demo.py, mcp_demo.py, groq_mcp_demo.py to archive/
+- [ ] Eval in CI (needs Groq secret, flaky)
+- [ ] Verify Render deploy works, link live URL in README
+
+Skip: auth/multi-user, frontend, pagination (scope creep).
