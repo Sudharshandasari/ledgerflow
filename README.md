@@ -93,3 +93,17 @@ Run MCP: `pip install -r requirements-mcp.txt && python3 mcp_server.py`
 Agent demo: `python3 groq_mcp_demo.py` (needs `GROQ_API_KEY`)
 Approve pendings: `python3 approve_cli.py`
 Tests: `python -m pytest -q`
+
+## AI Agent (MCP + Groq)
+LLM agent that reads your ledger through MCP tools. It can only *propose*
+transactions; a human approves them separately, so the model never writes
+directly. User ID is set by the owner via env, the agent cannot change it.
+
+    pip install -r requirements-mcp.txt
+    # add to .env: GROQ_API_KEY=your_key  (never commit .env)
+    python groq_mcp_demo.py     # chat: balance, summary, propose expense
+    python approve_cli.py       # human approves/rejects proposals
+    python eval.py              # agent evals: must / must-not tool checks
+
+Safety: negative amounts rejected, history trimmed to last 20 messages,
+every tool call logged to agent.log.

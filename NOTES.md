@@ -293,3 +293,8 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
 - pop(1) never removes index 0, so SYSTEM always survives.
 - Also drop leading orphan tool messages: a tool result without its tool_calls breaks the API.
 - Tradeoff: very old context is forgotten. Fine for balance/propose tasks.
+
+## Lesson 24: Reproducibility (2026-12-30)
+- README documented only the REST API; agent/MCP/eval were undocumented.
+- Checked real imports first: agent needs fastmcp + python-dotenv, rest stdlib.
+- Secrets stay in .env (gitignored); README shows names only, never values.
