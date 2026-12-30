@@ -40,6 +40,8 @@ def propose_transaction(user_id, account_id, type, amount, category, description
         return {"error": "amount must be a number"}
     if amt <= 0:
         return {"error": "amount must be greater than 0"}
+    if amt > Decimal("100000"):
+        return {"error": "amount too large, max 100000"}
     category = str(category).strip()
     if not category:
         return {"error": "category required"}

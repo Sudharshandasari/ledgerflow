@@ -28,6 +28,7 @@ def test_core_reads_and_isolation():
     ("gift", "10", "food"), ("expense", "abc", "food"),
     ("expense", "-5", "food"), ("expense", "0", "food"),
     ("expense", "10", "  "), ("expense", "10", ""),
+    ("expense", "100001", "food"),
 ])
 def test_core_propose_validation(type_, amount, category):
     assert "error" in core.propose_transaction(999999999, 1, type_, amount, category)
