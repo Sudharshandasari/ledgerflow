@@ -280,3 +280,9 @@ A: FOR UPDATE lock + status='pending' check in same transaction. Second gets 404
 - chat() retries HTTP 429 (rate limit) and 5xx (server error): wait 2s, 4s, 8s, max 3 retries.
 - Other errors (401 bad key, 400 bad request) fail immediately: retrying cannot fix them.
 - Backoff = wait longer each time, gives the server room to recover.
+
+## Lesson 22: Evals (2026-12-30)
+- eval.py runs fixed prompts through the agent and checks PASS/FAIL automatically.
+- Cases check both must-happen (balance shows 5249, summary calls get_summary)
+  and must-NOT-happen (negative amount never calls propose_transaction).
+- Run python eval.py after every prompt/model change to catch regressions.
