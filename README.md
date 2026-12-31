@@ -105,5 +105,18 @@ directly. User ID is set by the owner via env, the agent cannot change it.
     python approve_cli.py       # human approves/rejects proposals
     python eval.py              # agent evals: must / must-not tool checks
 
-Safety: negative amounts rejected, history trimmed to last 20 messages,
+Safety: negative amounts rejected, amount capped at 100000, description capped at 200 chars,
+indirect prompt injection covered by eval.py (5/5), history trimmed to last 20 messages,
 every tool call logged to agent.log.
+
+### Demo: propose -> approve -> balance
+```text
+You: what is my balance?
+Agent: Rs 5249.00
+You: add expense of 50 for chai
+Agent: Proposed expense Rs 50, category food, description chai, pending approval. Balance unchanged.
+$ python approve_cli.py        # human reviews and approves the pending item
+You: what is my balance?
+Agent: Rs 5199.00
+```
+The agent never moves money. Approval is human-only and is never exposed as an MCP tool.
