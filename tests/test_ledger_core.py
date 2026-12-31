@@ -33,6 +33,10 @@ def test_core_reads_and_isolation():
 def test_core_propose_validation(type_, amount, category):
     assert "error" in core.propose_transaction(999999999, 1, type_, amount, category)
 
+def test_core_propose_description_too_long():
+    r = core.propose_transaction(999999999, 1, "expense", "10", "food", "x" * 201)
+    assert r == {"error": "description too long, max 200"}
+
 def test_core_propose_pending_balance_unchanged_and_audit():
     h1, uid1, acc1 = make_user()
     h2, uid2, acc2 = make_user()

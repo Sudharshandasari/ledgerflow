@@ -46,6 +46,8 @@ def propose_transaction(user_id, account_id, type, amount, category, description
     if not category:
         return {"error": "category required"}
     description = str(description or "").strip()
+    if len(description) > 200:
+        return {"error": "description too long, max 200"}
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute("SELECT id FROM accounts WHERE id=%s AND user_id=%s", (account_id, user_id))
         if not cur.fetchone():
